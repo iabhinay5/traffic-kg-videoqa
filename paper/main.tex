@@ -123,8 +123,8 @@ knowledge is not encyclopaedic: it is an automatically extracted graph \emph{of 
 time~\cite{ji2020actiongenome}, and STAR grounds each video in a situation hypergraph~\cite{wu2021star}. Video agents store
 structured memory and query it: DoraemonGPT~\cite{yang2024doraemongpt} keeps space- and time-dominant tables queried by
 SQL, and VideoAgent~\cite{fan2024videoagent} keeps an object memory in a SQL database. Semantic Event
-Graphs~\cite{dixit2026seg} prune a temporal scene graph per question and report similar accuracy with about a tenth of
-the tokens. Closest to us, SGTA~\cite{zhou2026sgta} builds a traffic scene graph with frame, lane and instance nodes and
+Graphs~\cite{dixit2026seg} prune a temporal event graph per question and report slightly higher accuracy than the full
+event log (65.0\% vs.\ 62.5\%) with 91\% fewer tokens. Closest to us, SGTA~\cite{zhou2026sgta} builds a traffic scene graph with frame, lane and instance nodes and
 queries it with a ReAct-style agent on TUMTraffic-VideoQA. Our KG differs in its explicit layers (static scene,
 object states such as traffic lights, per-second changes, clip context), its automatic static layer, and its single
 stored file from which all text views are rendered. VTKGG~\cite{guo2023vtkgg} and SD-GraphR~\cite{nie2024sdgraphr} build
@@ -132,8 +132,8 @@ traffic and dynamic graphs for images and video QA, and GraphRAG~\cite{edge2024g
 retrieve subgraphs for generation.
 
 \textbf{Writing graphs as text.} How a graph is serialised changes LLM accuracy: Fatemi et al.~\cite{fatemi2024talklikeagraph}
-report gains of 4.8\% to 61.8\% from the choice of encoding; prompt format alone can change accuracy by up to 40\% for
-smaller models~\cite{he2024promptformat}; and plain triples can beat fluent text for knowledge QA~\cite{dai2024llmkg}.
+report gains of 4.8\% to 61.8\% from the choice of encoding; prompt format alone changed GPT-3.5 accuracy by up to 40\% on one task,
+while GPT-4 was more robust~\cite{he2024promptformat}; and plain triples can beat fluent text for knowledge QA~\cite{dai2024llmkg}.
 GraphToken~\cite{perozzi2024graphtoken} instead learns a soft-prompt encoding of the graph. No format wins everywhere,
 which motivates our comparison of ten text views of one KG.
 
@@ -177,9 +177,9 @@ mapped to a small colour vocabulary with HSV rules;
 (iii)~YOLOv8n~\cite{jocher2023yolov8} detections on two frames: vehicle count and type, pedestrian presence and count,
 and traffic-light presence.
 These five fields form the per-clip record, built in under 250\,ms on a CPU. A keyword retriever selects the fields that
-match words in the question, and the selected fields are prepended to the question as a short text block. The VLM is
-Qwen2.5-VL-3B~\cite{qwen2025vl} with a LoRA adapter~\cite{hu2022lora} trained on the official training split; it is the
-same model for every condition.
+match words in the question, and the selected fields are prepended to the question as a short text block. The pipeline itself is training-free. The VLM is
+Qwen2.5-VL-3B~\cite{qwen2025vl} with the LoRA adapter~\cite{hu2022lora} released by the dataset authors (its training
+split is not documented); it is the same model for every condition.
 
 An ablation showed two failure modes, which led to a \textbf{question-type router} placed before retrieval: Attribution
 questions may only see the colour and road-marking fields, Event Reasoning questions see no facts, and the other types
@@ -311,9 +311,9 @@ with times, time anchors and a small traffic-rule layer from the MUTCD~\cite{fhw
 pixel motion misses everything stationary and distant, merges headlights at night, and creates ghost tracks when the
 camera shakes. A side-by-side comparison with YOLO11x~\cite{jocher2024yolo11} and BoT-SORT~\cite{aharon2022botsort},
 with filters for short, sky, fixture, low-confidence and duplicate tracks, was clearly better on every failure mode. So
-perception switched to the detector. Rules for parked agents and stop speed measured in box heights per second raised
-the intrinsic graph check (templated questions answered from the graph alone) on the development split from 0.839 to
-0.853 mean balanced accuracy.
+perception switched to the detector. On the intrinsic graph check (templated questions answered from the graph alone, development split), the raw detector
+graphs scored 0.795 mean balanced accuracy against 0.839 for the motion graphs; rules for parked agents and stop speed
+measured in box heights per second raised them to 0.853.
 
 \subsection{Answer-first context}
 The headroom test suggested that a few short, correct statements help more than about 20 raw triples. The
