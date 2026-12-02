@@ -1,0 +1,55 @@
+{
+ "Set_28": [
+  {
+   "kind": "traffic_light",
+   "name": "far intersection, main road (traffic away from camera)",
+   "x": 1023,
+   "y": 781
+  },
+  {
+   "kind": "traffic_light",
+   "name": "far intersection, main road, second head",
+   "x": 1042,
+   "y": 784
+  },
+  {
+   "kind": "traffic_light",
+   "name": "far intersection, left lanes",
+   "x": 973,
+   "y": 780
+  },
+  {
+   "kind": "traffic_light",
+   "name": "right-side pole signal",
+   "x": 1083,
+   "y": 797
+  }
+ ],
+ "Set_14": [
+  {
+   "kind": "traffic_light",
+   "name": "left corner signal",
+   "x": 273,
+   "y": 675
+  },
+  {
+   "kind": "traffic_light",
+   "name": "right corner signal",
+   "x": 1346,
+   "y": 623
+  },
+  {
+   "kind": "pedestrian_signal",
+   "name": "right corner pedestrian signal",
+   "x": 1343,
+   "y": 661
+  }
+ ],
+ "_ref": {
+  "Set_28": "ref_Set_28.jpg",
+  "Set_14": "ref_Set_14.jpg"
+ },
+ "_notes": {
+  "Set_11": "no marks: far signal heads are ~6 px in daylight and the readings flicker (passing cars, yellow sign); railway-crossing lights are off without a train. Decided 2026-11-13."
+ }
+}

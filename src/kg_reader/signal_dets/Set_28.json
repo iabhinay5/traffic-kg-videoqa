@@ -1,0 +1,31 @@
+{
+ "camera": "Set_28",
+ "ref": "ref_Set_28.jpg",
+ "frames": 24,
+ "clips": 6,
+ "raw_detections": 53,
+ "heads": [
+  {
+   "box": [
+    989,
+    771,
+    999,
+    786
+   ],
+   "support": 0.42,
+   "conf": 0.22,
+   "name": "signal 1"
+  },
+  {
+   "box": [
+    1072,
+    789,
+    1089,
+    809
+   ],
+   "support": 0.58,
+   "conf": 0.27,
+   "name": "signal 2"
+  }
+ ]
+}

@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Graph Fact Audit</title>
+<style>
+  :root { --bg:#f7f7f5; --card:#fff; --ink:#1d1d1b; --muted:#6b6b66; --line:#e2e2dc;
+          --ok:#1f7a4d; --bad:#b3261e; --unk:#8a6d00; --accent:#2b59c3; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#161615; --card:#1f1f1d; --ink:#ecebe6; --muted:#a3a29b; --line:#33332f;
+            --ok:#4cc38a; --bad:#f2766b; --unk:#e0b53a; --accent:#7ea2f5; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wrap { max-width:1800px; margin:0 auto; padding:10px 16px 40px; }
+  header { display:flex; flex-wrap:wrap; gap:6px 16px; align-items:center; justify-content:space-between; }
+  h1 { font-size:16px; margin:0; }
+  .meta { color:var(--muted); font-size:13px; }
+  input[type=text], input[type=number] { font:inherit; padding:4px 6px; border:1px solid var(--line);
+       border-radius:6px; background:var(--card); color:var(--ink); }
+  .bar { height:5px; background:var(--line); border-radius:3px; margin:8px 0 10px; overflow:hidden; }
+  .bar > div { height:100%; background:var(--accent); width:0; }
+  details { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin-bottom:10px; font-size:13px; }
+  details p, details ul { margin:6px 0; }
+  summary { cursor:pointer; font-weight:600; }
+  .grid { display:grid; grid-template-columns:minmax(0, 7fr) minmax(300px, 3fr); gap:12px; align-items:start; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .vidcard { position:sticky; top:8px; }
+  video, img { width:100%; border-radius:6px; background:#000; display:block; }
+  .media-ctl { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:6px; }
+  .fact { padding:6px 0; border-top:1px solid var(--line); }
+  .fact:first-of-type { border-top:0; }
+  .fact .txt { margin-bottom:4px; }
+  .seg { display:flex; gap:4px; }
+  button { font:inherit; font-size:13px; padding:3px 8px; border-radius:6px; border:2px solid var(--line);
+           background:var(--card); color:var(--ink); cursor:pointer; }
+  button:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  button.sel.ok { border-color:var(--ok); color:var(--ok); font-weight:700; }
+  button.sel.bad { border-color:var(--bad); color:var(--bad); font-weight:700; }
+  button.sel.unk { border-color:var(--unk); color:var(--unk); font-weight:700; }
+  .q { display:grid; grid-template-columns:1fr 64px; gap:6px; align-items:center; padding:4px 0; font-size:13px; }
+  h2 { font-size:14px; margin:0 0 4px; }
+  .hint { color:var(--muted); font-size:12px; margin:0 0 4px; }
+  .nav { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .nav button { flex:1 1 120px; padding:7px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Graph fact audit</h1>
+    <span class="meta">Auditor <input type="text" id="who" placeholder="your name" size="10">
+      · <span id="count"></span></span>
+  </header>
+  <div class="bar"><div id="prog"></div></div>
+
+  <details>
+    <summary>Instructions (short)</summary>
+    <ul>
+      <li>Mark each fact <b>Correct</b> / <b>Wrong</b> / <b>Can't tell</b>. Can't tell is fine whenever you are unsure.</li>
+      <li><b>Vehicle facts name a track, e.g. "(track 3)". Check only the vehicle in the box labelled T3</b>; ignore every
+        other vehicle. Read the time from the <b>clock</b> in the top-left corner; ±1 s is fine.
+        If the box is not on one real vehicle (a shadow, two cars, empty road), mark the fact <b>Wrong</b>.</li>
+      <li>Lines: below <b style="color:#c9a400">yellow</b> = midground, below <b style="color:#d33">red</b> = foreground
+        (judge by the <b>bottom edge of the box</b>). "Approaches the camera" = moves down the image.</li>
+      <li>Facade, marking, vegetation, lighting: judge from the video as written.
+        Vehicle count: moving vehicles anywhere in the frame, ±1; Can't tell if busy.</li>
+      <li>The two questions are optional: <b>leave them blank if the scene is busy</b>.</li>
+    </ul>
+  </details>
+
+  <div class="grid">
+    <div class="card vidcard">
+      <h2 id="title"></h2>
+      <video id="vid" controls muted playsinline></video>
+      <div class="media-ctl">
+        <span class="meta">Speed</span>
+        <button onclick="rate(0.25)">0.25×</button><button onclick="rate(0.5)">0.5×</button><button onclick="rate(1)">1×</button>
+        <button onclick="step(-0.2)">◀ 0.2 s</button><button onclick="step(0.2)">0.2 s ▶</button>
+        <button onclick="toggleBg()">Background image</button>
+      </div>
+      <img id="bg" alt="Whole-clip median background (moving objects removed)" style="display:none;margin-top:6px">
+    </div>
+    <div class="card">
+      <h2>Facts</h2>
+      <div id="facts"></div>
+      <h2 style="margin-top:10px">Optional, from the video</h2>
+      <p class="hint">Leave blank if the scene is too busy to be sure.</p>
+      <div class="q"><label for="r1">How many vehicles get their bottom edge below the red line?</label>
+        <input type="number" id="r1" min="0" step="1" onchange="setRecall('n_vehicles_reach_foreground', this.value)"></div>
+      <div class="q"><label for="r2">Does any vehicle come to a stop? (1 yes / 0 no)</label>
+        <input type="number" id="r2" min="0" max="1" step="1" onchange="setRecall('any_vehicle_stops', this.value)"></div>
+      <div class="nav">
+        <button onclick="go(-1)">← Previous</button>
+        <button onclick="go(1)">Next →</button>
+      </div>
+      <div class="nav"><button onclick="exportCSV()">Export CSV</button></div>
+      <p id="status" class="meta"></p>
+    </div>
+  </div>
+</div>
+<script>
+const CLIPS = __CLIPS__;
+const KEY = "__SAMPLE_ID__";
+let st = { i: 0, who: "", facts: {}, recall: {} };
+try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.facts) st = s; } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+const $ = id => document.getElementById(id);
+if (!st.who) st.who = "__ANNOTATOR__";
+$("who").value = st.who || "";
+$("who").onchange = e => { st.who = e.target.value.trim(); save(); };
+
+function render() {
+  const c = CLIPS[st.i];
+  $("title").textContent = c.key + "  (" + (st.i + 1) + " of " + CLIPS.length + ")";
+  if ($("vid").getAttribute("src") !== c.video) { $("vid").src = c.video; }
+  $("bg").src = c.bg;
+  const box = $("facts"); box.innerHTML = "";
+  for (const f of c.facts) {
+    const row = document.createElement("div"); row.className = "fact";
+    const t = document.createElement("div"); t.className = "txt"; t.textContent = f.text; row.appendChild(t);
+    const seg = document.createElement("div"); seg.className = "seg";
+    for (const [lab, v, cls] of [["Correct", 1, "ok"], ["Wrong", 0, "bad"], ["Can't tell", -1, "unk"]]) {
+      const b = document.createElement("button"); b.textContent = lab; b.className = cls;
+      if (st.facts[f.id] === v) b.classList.add("sel");
+      b.onclick = () => { st.facts[f.id] = v; save(); render(); };
+      seg.appendChild(b);
+    }
+    row.appendChild(seg); box.appendChild(row);
+  }
+  const r = st.recall[c.key] || {};
+  $("r1").value = r.n_vehicles_reach_foreground ?? ""; $("r2").value = r.any_vehicle_stops ?? "";
+  const done = CLIPS.filter(x => x.facts.every(f => st.facts[f.id] !== undefined)).length;
+  $("count").textContent = done + " / " + CLIPS.length + " clips complete";
+  $("prog").style.width = (100 * done / CLIPS.length) + "%";
+}
+function setRecall(k, v) { const c = CLIPS[st.i].key; st.recall[c] = Object.assign(st.recall[c] || {}, { [k]: v }); save(); render(); }
+function go(d) { st.i = Math.max(0, Math.min(CLIPS.length - 1, st.i + d)); save(); render(); window.scrollTo(0, 0); }
+function rate(r) { $("vid").playbackRate = r; }
+function step(s) { const v = $("vid"); v.pause(); v.currentTime = Math.max(0, v.currentTime + s); }
+function toggleBg() { const b = $("bg"); b.style.display = b.style.display === "none" ? "block" : "none"; }
+function exportCSV() {
+  if (!st.who) { $("status").textContent = "Enter your name at the top first."; $("who").focus(); return; }
+  const esc = s => '"' + String(s ?? "").replace(/"/g, '""') + '"';
+  const lines = ["auditor,key,kind,fact_type,fact_id,value"];
+  for (const c of CLIPS) {
+    for (const f of c.facts) lines.push([st.who, c.key, "fact", f.type, f.id, st.facts[f.id] ?? ""].map(esc).join(","));
+    const r = st.recall[c.key] || {};
+    for (const k of ["n_vehicles_reach_foreground", "any_vehicle_stops", "max_centre_lane"])
+      lines.push([st.who, c.key, "recall", k, "", r[k] ?? ""].map(esc).join(","));
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+  a.download = "audit_" + st.who.replace(/\W+/g, "_") + ".csv"; a.click();
+  $("status").textContent = "Exported audit_" + st.who + ".csv";
+}
+render();
+</script>
+</body>
+</html>

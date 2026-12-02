@@ -1,0 +1,48 @@
+{
+ "_about": "Static layer: facts that do not change within a clip, stored once per LOCATION (shared by all cameras that film it). Drafted 2026-11-13 from full-resolution frames (Set_11 clip_000, Set_28 clip_000/003, Set_14 clip_001). verified=false until a human checks the fact against the videos. 'certain' = clearly visible in the frame; 'check' = plausible but needs confirmation.",
+ "locations": {
+  "A": {
+   "cameras": {"Set_11": "daytime, steady, looks straight along the road", "Set_28": "dusk/evening, wider framing, camera shakes"},
+   "setting": "elevated camera (on a bridge or overpass) looking straight along a divided multi-lane arterial road toward a railway / light-rail crossing and, further away, a signalised intersection; city campus area",
+   "facts": [
+    {"entity": "road", "relation": "type", "value": "straight divided arterial road running away from the camera", "confidence": "certain", "verified": false},
+    {"entity": "road", "relation": "divided_by", "value": "raised concrete median between the two directions", "confidence": "certain", "verified": false},
+    {"entity": "near-side carriageway", "relation": "position", "value": "left half of the road in the image; traffic comes toward the camera", "confidence": "certain", "verified": false},
+    {"entity": "far-side carriageway", "relation": "position", "value": "right half of the road in the image; traffic drives away from the camera", "confidence": "certain", "verified": false},
+    {"entity": "road", "relation": "lanes", "value": "about 2 through lanes per direction, plus turn lanes near the crossing and a bike lane on the right", "confidence": "check", "verified": false, "note": "a Set_28 answer says: two lanes both ways, 2 left-turn lanes and a bike lane"},
+    {"entity": "railway crossing", "relation": "crosses", "value": "a railway / light-rail track crosses the road at mid distance", "confidence": "certain", "verified": false},
+    {"entity": "railway crossing", "relation": "has", "value": "overhead gantry with crossbuck (X) signs and crossing signals on both sides", "confidence": "certain", "verified": false},
+    {"entity": "road marking", "relation": "type", "value": "large white X (keep-clear box) markings painted across the lanes at the crossing", "confidence": "certain", "verified": false},
+    {"entity": "road marking", "relation": "has", "value": "white lane lines and a stop line before the crossing", "confidence": "check", "verified": false},
+    {"entity": "crosswalk", "relation": "present", "value": "pedestrian crossing at the railway crossing", "confidence": "check", "verified": false, "note": "a Set_28 answer says a crosswalk is visible"},
+    {"entity": "traffic signal", "relation": "present", "value": "traffic lights at the far intersection beyond the crossing (small, far away)", "confidence": "certain", "verified": false},
+    {"entity": "sign", "relation": "present", "value": "yellow diamond warning sign on the median at the crossing", "confidence": "certain", "verified": false},
+    {"entity": "trees", "relation": "count", "value": "two tall palm trees near the centre of the view, far away, left of the road", "confidence": "certain", "verified": false},
+    {"entity": "vegetation", "relation": "present", "value": "green bushes and trees along the right side of the road", "confidence": "certain", "verified": false},
+    {"entity": "building", "relation": "left", "value": "low brick buildings and a construction site with 'HAYDON' banners on the left", "confidence": "certain", "verified": false},
+    {"entity": "building", "relation": "centre-right", "value": "tall brown residential tower with a patterned facade", "confidence": "certain", "verified": false},
+    {"entity": "building", "relation": "right", "value": "multi-storey parking garage on the right edge", "confidence": "certain", "verified": false},
+    {"entity": "street lamp", "relation": "present", "value": "street lamp arm at the top left, close to the camera", "confidence": "certain", "verified": false},
+    {"entity": "sky", "relation": "note", "value": "aircraft are sometimes visible in the sky (approach path); an aircraft is an event, not a static fact", "confidence": "check", "verified": false}
+   ]
+  },
+  "B": {
+   "cameras": {"Set_14": "daytime, steady, looks diagonally across a four-way intersection from a corner"},
+   "setting": "elevated camera at a street corner looking diagonally across a signalised four-way intersection in a downtown shopping street",
+   "facts": [
+    {"entity": "road", "relation": "type", "value": "four-way signalised intersection of two streets, seen diagonally", "confidence": "certain", "verified": false},
+    {"entity": "road", "relation": "lanes", "value": "about 2 lanes per direction on the main street", "confidence": "check", "verified": false},
+    {"entity": "traffic signal", "relation": "present", "value": "traffic lights on poles at the corners of the intersection", "confidence": "certain", "verified": false},
+    {"entity": "crosswalk", "relation": "present", "value": "marked pedestrian crosswalks across the streets (clearly visible on the right)", "confidence": "certain", "verified": false},
+    {"entity": "rail track", "relation": "present", "value": "streetcar / light-rail tracks embedded in the road, curving through the intersection", "confidence": "certain", "verified": false},
+    {"entity": "construction", "relation": "present", "value": "orange-and-white barricades and traffic cones along the street on the left (construction zone)", "confidence": "certain", "verified": false},
+    {"entity": "sign", "relation": "present", "value": "street-name signs on the pole in front of the camera (one reads '... St.')", "confidence": "certain", "verified": false},
+    {"entity": "trees", "relation": "count", "value": "a row of about eight tall palm trees along the street in the centre-right", "confidence": "check", "verified": false},
+    {"entity": "building", "relation": "centre", "value": "large brick building with a green roof behind a row of shops", "confidence": "certain", "verified": false},
+    {"entity": "building", "relation": "right", "value": "restaurant with a 'SPORTS ... GRILL' sign and outdoor seating on the right corner", "confidence": "certain", "verified": false},
+    {"entity": "street lamp", "relation": "present", "value": "decorative street lamps in the foreground", "confidence": "certain", "verified": false},
+    {"entity": "fire hydrant", "relation": "present", "value": "yellow fire hydrant on the right sidewalk", "confidence": "certain", "verified": false}
+   ]
+  }
+ }
+}

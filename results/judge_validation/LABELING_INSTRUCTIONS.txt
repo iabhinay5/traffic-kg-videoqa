@@ -1,0 +1,30 @@
+JUDGE VALIDATION — LABELING INSTRUCTIONS
+=========================================
+
+You are checking agreement with the deterministic local judge
+(Qwen2.5-14B-Instruct, LENIENT prompt) used for every number in the paper.
+
+For each row in labeling_sheet.csv, read the Question, the model's Generated
+Answer, and the Ground-Truth Answer. Fill in the `human_label` column with
+1 or 0 using EXACTLY the same rubric the judge was given:
+
+    "Judge whether a predicted answer is semantically correct given the
+    ground-truth answer. Consider paraphrases, synonyms, and partial
+    matches as correct. Respond 1 if correct, 0 if incorrect."
+
+Notes:
+  - This is deliberately the LENIENT rubric (matches the paper's primary
+    reported numbers). Don't apply your own stricter standard — the point
+    is to measure agreement with THIS rubric, not to re-decide what
+    "correct" should mean.
+  - Judge every row independently; don't go back and revise earlier rows
+    based on later ones.
+  - You will not see the judge's own verdict while labeling (labeling_sheet.csv
+    has no judge_score column, and rows are shuffled, not grouped) — this is
+    intentional, to keep the agreement check honest.
+  - Leave human_label BLANK if you genuinely cannot tell from the text alone
+    (e.g. the question needs the video) — don't guess. Blank rows are
+    dropped from the kappa computation, not counted as errors.
+
+When done, save the file (same filename, same columns) and hand it back.
+Then run: python scripts/compute_judge_agreement.py

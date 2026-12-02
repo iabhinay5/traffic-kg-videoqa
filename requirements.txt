@@ -1,0 +1,33 @@
+# Python 3.10+
+# --- core ---
+numpy>=1.26
+pandas>=2.2
+scipy>=1.13
+scikit-learn>=1.4
+opencv-python>=4.9
+Pillow>=10.3
+tqdm>=4.66
+loguru>=0.7
+networkx>=3.3
+
+# --- figures ---
+matplotlib>=3.8
+seaborn>=0.13
+
+# --- models (GPU server: VLM inference, LoRA fine-tuning, detector) ---
+torch>=2.1
+torchvision>=0.16
+transformers>=4.45
+peft>=0.12
+accelerate>=0.30
+bitsandbytes>=0.43
+decord>=0.6
+datasets>=2.20
+huggingface-hub>=0.23
+ultralytics>=8.3          # YOLO11x + BoT-SORT (stage 2/3 perception)
+
+# --- optional ---
+groq>=0.9                 # stage 1 LLM judge (needs GROQ_API_KEY in the environment)
+pytest>=8.0               # tests/
+# flash-attn: pip install flash-attn --no-build-isolation   (CUDA toolkit needed)
+# cactus (Mirage side test, src/kg_reader/mirage_static.py): install in a separate virtual environment

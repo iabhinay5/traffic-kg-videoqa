@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scene Graph Comparison</title>
+<style>
+  :root {
+    --bg:#f6f6f3; --card:#ffffff; --ink:#1c1c1a; --muted:#686862; --line:#e1e1da; --soft:#f0f0eb;
+    --accent:#2b59c3; --motion:#b4501e; --det:#1f7a4d;
+    --c-vehicle:#2b59c3; --c-large:#8e44ad; --c-person:#d4380d; --c-stat:#7a7a72;
+    --n-clip:#9a9a92; --n-static:#3a8a3a; --n-scene:#c99a00; --n-kb:#9c2f6b; --n-layout:#2a7b8c;
+    --n-zone:#3d6fb8; --n-track:#c8691c; --n-event:#e3a15d; --n-agg:#b8322a; --n-time:#8a8a84;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg:#151513; --card:#1e1e1c; --ink:#ebeae4; --muted:#a2a19a; --line:#34342f; --soft:#262623;
+      --accent:#7ea2f5; --motion:#f0905c; --det:#5fcf97;
+      --c-vehicle:#7ea2f5; --c-large:#c39be0; --c-person:#ff8a65; --c-stat:#a8a8a0;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg:#151513; --card:#1e1e1c; --ink:#ebeae4; --muted:#a2a19a; --line:#34342f; --soft:#262623;
+    --accent:#7ea2f5; --motion:#f0905c; --det:#5fcf97;
+    --c-vehicle:#7ea2f5; --c-large:#c39be0; --c-person:#ff8a65; --c-stat:#a8a8a0;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .wrap { max-width:1560px; margin:0 auto; padding:18px 16px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; letter-spacing:-0.01em; }
+  h2 { font-size:15px; margin:0 0 8px; }
+  h3 { font-size:13px; margin:0 0 6px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+  p { margin:6px 0; }
+  .lead { color:var(--muted); max-width:980px; }
+  .tabs { display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 14px; }
+  .tab { font:inherit; padding:7px 12px; border-radius:8px; border:1px solid var(--line); background:var(--card);
+         color:var(--ink); cursor:pointer; }
+  .tab[aria-selected="true"] { border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent); font-weight:600; }
+  .tab small { color:var(--muted); font-weight:400; margin-left:6px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .row { display:grid; gap:14px; margin-bottom:14px; }
+  .r-top { grid-template-columns:minmax(0,5fr) minmax(0,4fr); align-items:start; }
+  .r-two { grid-template-columns:1fr 1fr; }
+  @media (max-width:1000px) { .r-top, .r-two { grid-template-columns:1fr; } }
+  video { width:100%; max-height:82vh; object-fit:contain; border-radius:8px; background:#000; display:block; }
+  .vidnote { color:var(--muted); font-size:12px; margin-top:6px; }
+  .ctl { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; align-items:center; }
+  button.sm { font:inherit; font-size:12px; padding:4px 9px; border-radius:6px; border:1px solid var(--line);
+              background:var(--card); color:var(--ink); cursor:pointer; }
+  button:focus-visible, .tab:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  table { border-collapse:collapse; width:100%; font-size:13px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  td.n { text-align:right; font-variant-numeric:tabular-nums; }
+  .m { color:var(--motion); } .d { color:var(--det); }
+  .colhead { display:flex; align-items:baseline; gap:10px; margin-bottom:8px; }
+  .colhead .tag { font-size:12px; padding:2px 8px; border-radius:99px; border:1px solid currentColor; }
+  .legend { display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:var(--muted); margin-top:6px; }
+  .legend span { display:inline-flex; align-items:center; gap:5px; }
+  .sw { width:10px; height:10px; border-radius:2px; display:inline-block; }
+  svg text { fill:var(--ink); }
+  .tl-scroll { overflow-y:auto; max-height:430px; border:1px solid var(--line); border-radius:8px; }
+  .gwrap { position:relative; overflow:auto; border:1px solid var(--line); border-radius:8px; max-height:560px; }
+  .ginfo { min-height:54px; font-size:12.5px; background:var(--soft); border-radius:8px; padding:8px 10px; margin-top:8px; }
+  .facts { max-height:360px; overflow-y:auto; font-size:13px; border:1px solid var(--line); border-radius:8px; padding:4px 10px; }
+  .facts div { padding:3px 0; border-bottom:1px dashed var(--line); }
+  .facts div:last-child { border-bottom:0; }
+  .facts .t { display:inline-block; min-width:52px; color:var(--muted); font-variant-numeric:tabular-nums; cursor:pointer; }
+  .q { border-top:1px solid var(--line); padding:10px 0; }
+  .q:first-child { border-top:0; }
+  .qhead { display:flex; gap:8px; align-items:baseline; flex-wrap:wrap; }
+  .badge { font-size:11px; padding:1px 7px; border-radius:99px; background:var(--soft); color:var(--muted); border:1px solid var(--line); }
+  .gt { color:var(--muted); font-size:13px; }
+  .ctxs { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:6px; }
+  @media (max-width:800px) { .ctxs { grid-template-columns:1fr; } }
+  pre { margin:0; white-space:pre-wrap; word-break:break-word; font:12px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;
+        background:var(--soft); border-radius:8px; padding:8px 10px; max-height:240px; overflow:auto; }
+  .ctxlab { font-size:12px; font-weight:600; margin-bottom:3px; }
+  .note { font-size:12.5px; color:var(--muted); }
+  .theme { float:right; }
+  .chk { font-size:12px; color:var(--muted); display:inline-flex; gap:4px; align-items:center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <button class="sm theme" id="themeBtn" type="button">Light / dark</button>
+  <h1>Scene graph (STSG) from motion tracking vs a detector</h1>
+  <p class="lead">Each clip is processed twice. <b class="m">Motion</b>: the current pipeline (pixel-motion tracks, no detector).
+    <b class="d">Detector</b>: YOLO11x + BoT-SORT tracks with simple filters. Both are turned into a graph by the
+    <b>same graph code</b> (zones, events, relations, aggregates), so every difference below comes from perception alone.
+    The bottom section shows what each graph would send to the VLM for the clip's real questions.</p>
+  <div class="tabs" id="tabs" role="tablist"></div>
+
+  <div class="row r-top">
+    <div class="card">
+      <h2 id="clipTitle"></h2>
+      <video id="vid" controls muted playsinline preload="metadata"></video>
+      <div class="ctl">
+        <button class="sm" type="button" onclick="rate(0.25)">0.25×</button>
+        <button class="sm" type="button" onclick="rate(0.5)">0.5×</button>
+        <button class="sm" type="button" onclick="rate(1)">1×</button>
+        <button class="sm" type="button" onclick="step(-0.2)">◀ 0.2 s</button>
+        <button class="sm" type="button" onclick="step(0.2)">0.2 s ▶</button>
+      </div>
+      <p class="vidnote">Top half: motion tracks (Ts = stationary agent from background comparison). Bottom half: detector tracks;
+        grey dashed boxes were removed by a filter (low confidence, sky, duplicate). Lines: yellow = midground starts,
+        red = foreground starts, cyan = centre band. Click any event time below to jump the video there.</p>
+    </div>
+    <div class="card">
+      <h2>What each graph contains</h2>
+      <table id="stats"></table>
+      <p class="note" id="removedNote"></p>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--c-vehicle)"></i>vehicle</span>
+        <span><i class="sw" style="background:var(--c-large)"></i>large vehicle</span>
+        <span><i class="sw" style="background:var(--c-person)"></i>person / cyclist</span>
+        <span><i class="sw" style="background:var(--c-stat)"></i>stationary agent (motion only)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="row r-two">
+    <div class="card"><div class="colhead"><h2 class="m">Motion graph · timeline</h2></div>
+      <div class="tl-scroll"><svg id="tl_m"></svg></div></div>
+    <div class="card"><div class="colhead"><h2 class="d">Detector graph · timeline</h2></div>
+      <div class="tl-scroll"><svg id="tl_d"></svg></div></div>
+  </div>
+
+  <div class="row r-two">
+    <div class="card"><div class="colhead"><h2 class="m">Motion graph · nodes and edges</h2>
+        <label class="chk"><input type="checkbox" class="tmpchk"> temporal edges</label></div>
+      <div class="gwrap"><svg id="g_m"></svg></div><div class="ginfo" id="gi_m">Hover a node to see its facts and neighbours.</div></div>
+    <div class="card"><div class="colhead"><h2 class="d">Detector graph · nodes and edges</h2>
+        <label class="chk"><input type="checkbox" class="tmpchk"> temporal edges</label></div>
+      <div class="gwrap"><svg id="g_d"></svg></div><div class="ginfo" id="gi_d">Hover a node to see its facts and neighbours.</div></div>
+  </div>
+
+  <div class="row r-two">
+    <div class="card"><h2 class="m">Motion graph · facts in plain words</h2><div class="facts" id="f_m"></div></div>
+    <div class="card"><h2 class="d">Detector graph · facts in plain words</h2><div class="facts" id="f_d"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Real questions for this clip, and what each graph sends to the VLM</h2>
+    <p class="note">Ground-truth answers are from the dataset. The context blocks are exactly what retrieval passes to the model.</p>
+    <div id="qs"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+const D = window.DEMO;
+const $ = id => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+let cur = Math.max(0, parseInt((location.hash || "#0").slice(1)) || 0);
+
+// theme toggle (per viewer, optional)
+(function () {
+  let t = null; try { t = localStorage.getItem("kgdemo-theme"); } catch (e) {}
+  if (t) document.documentElement.setAttribute("data-theme", t);
+  $("themeBtn").onclick = () => {
+    const dark = document.documentElement.getAttribute("data-theme") === "dark" ||
+      (!document.documentElement.getAttribute("data-theme") && matchMedia("(prefers-color-scheme: dark)").matches);
+    const nt = dark ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", nt);
+    try { localStorage.setItem("kgdemo-theme", nt); } catch (e) {}
+    render();
+  };
+})();
+
+const CLS = { vehicle: "vehicle", large_vehicle: "large vehicle", person_or_cyclist: "person / cyclist" };
+const clsColor = (n) => n && n.stationary ? css("--c-stat")
+  : ({ vehicle: css("--c-vehicle"), large_vehicle: css("--c-large"), person_or_cyclist: css("--c-person") }[n && n.cls] || css("--c-stat"));
+const TYPE_COL = { Clip: 0, StaticEntity: 1, SceneCondition: 1, Knowledge: 1, Layout: 1, Zone: 2, Track: 3, Event: 4, Aggregate: 5, TimeAnchor: 5 };
+const TYPE_VAR = { Clip: "--n-clip", StaticEntity: "--n-static", SceneCondition: "--n-scene", Knowledge: "--n-kb", Layout: "--n-layout",
+  Zone: "--n-zone", Track: "--n-track", Event: "--n-event", Aggregate: "--n-agg", TimeAnchor: "--n-time" };
+const COL_NAME = ["clip", "static & scene", "zones", "tracks", "events", "aggregates & time"];
+
+function idx(g) {
+  const N = {}; g.nodes.forEach(n => N[n.id] = n);
+  const out = {}; g.nodes.forEach(n => out[n.id] = []);
+  g.edges.forEach(e => { (out[e.s] = out[e.s] || []).push(e); });
+  return { N, out };
+}
+const attrs = n => Object.fromEntries((n.attrs || []).map(a => [a[0], a[1]]));
+const tnum = id => { const m = /track:s?(\d+)/.exec(id); return m ? (+m[1]) + (id.includes(":s") ? 1000 : 0) : 0; };
+function agentName(N, id) {
+  const n = N[id] || {}; const short = id.replace("track:", "");
+  return (n.stationary ? "stationary " : "") + (CLS[n.cls] || n.cls || "agent") + " " + short;
+}
+function zonesOf(out, id) {
+  const z = {}; (out[id] || []).forEach(e => { if (e.rel === "in_zone") z.zone = e.t.replace("zone:", ""); if (e.rel === "in_lane") z.lane = e.t.replace("zone:", ""); });
+  return z;
+}
+
+function stats(g) {
+  const { N } = idx(g);
+  const tr = g.nodes.filter(n => n.ntype === "Track");
+  const ev = g.nodes.filter(n => n.ntype === "Event");
+  const c = k => tr.filter(n => !n.stationary && n.cls === k).length;
+  const e = k => ev.filter(n => n.kind === k).length;
+  const agg = g.nodes.find(n => n.id === "agg:count:vehicle");
+  return {
+    "Moving vehicles": c("vehicle"), "Large vehicles (bus/truck/train)": c("large_vehicle"),
+    "Persons / cyclists": c("person_or_cyclist"), "Stationary agents (motion only)": tr.filter(n => n.stationary).length,
+    "Events: enters a zone": e("enters"), "Events: approaches camera": e("approaches_camera"),
+    "Events: moves away": e("moves_away"), "Events: stops": e("stops"),
+    "'Distinct vehicles' fact": agg ? attrs(agg).distinct_count : "–",
+    "Nodes / edges": g.nodes.length + " / " + g.edges.length };
+}
+
+function renderStats(c) {
+  const a = stats(c.motion.graph), b = stats(c.detector.graph);
+  let h = `<tr><th></th><th class="n m">Motion</th><th class="n d">Detector</th></tr>`;
+  for (const k of Object.keys(a)) h += `<tr><td>${k}</td><td class="n">${a[k]}</td><td class="n">${b[k]}</td></tr>`;
+  $("stats").innerHTML = h;
+  const r = Object.entries(c.removed || {}).map(([k, v]) => `${v} ${k}`).join(", ");
+  $("removedNote").textContent = r ? `Detector tracks removed by filters: ${r}.` : "";
+}
+
+// ── timeline ──────────────────────────────────────────────────────────────
+const playheads = [];
+function renderTimeline(svg, g, dur) {
+  svg.innerHTML = "";
+  const { N, out } = idx(g);
+  const tracks = g.nodes.filter(n => n.ntype === "Track").sort((a, b) => tnum(a.id) - tnum(b.id));
+  const W = 700, L = 120, R = 14, rowH = 30, top = 26;
+  const H = top + Math.max(1, tracks.length) * rowH + 24;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", "100%");
+  const x = t => L + (W - L - R) * Math.max(0, Math.min(dur, t)) / dur;
+  const el = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; svg.appendChild(e); return e; };
+  for (let s = 0; s <= dur; s += 1) {
+    el("line", { x1: x(s), x2: x(s), y1: top - 6, y2: H - 18, stroke: css("--line"), "stroke-width": 1 });
+    el("text", { x: x(s), y: top - 10, "font-size": 10, "text-anchor": "middle", fill: css("--muted") }, s + "s");
+  }
+  if (!tracks.length) el("text", { x: L, y: top + 18, "font-size": 12, fill: css("--muted") }, "no tracks");
+  const evs = g.nodes.filter(n => n.ntype === "Event");
+  tracks.forEach((tr, i) => {
+    const y = top + i * rowH + rowH / 2, a = attrs(tr), col = clsColor(tr);
+    el("text", { x: L - 8, y: y + 4, "font-size": 11, "text-anchor": "end" }, agentName(N, tr.id).replace("person / cyclist", "person"));
+    const f = +(a.first_seen_s ?? 0), l = +(a.last_seen_s ?? dur);
+    el("rect", { x: x(f), y: y - 5, width: Math.max(2, x(l) - x(f)), height: 10, rx: 5, fill: col, opacity: 0.22 });
+    evs.filter(e => e.agent === tr.id).forEach(e => {
+      const t0 = +e.t, t1 = e.t_end != null ? +e.t_end : null, z = zonesOf(out, e.id);
+      const tip = `${t0.toFixed(1)}s${t1 != null ? "–" + t1.toFixed(1) + "s" : ""}: ${e.kind.replace(/_/g, " ")}${z.zone ? " " + z.zone : ""}`;
+      let m;
+      if (t1 != null && e.kind !== "appears") {
+        const c2 = e.kind === "stops" ? css("--c-person") : e.kind === "approaches_camera" ? css("--det") : css("--muted");
+        m = el("line", { x1: x(t0), x2: x(t1), y1: y - 9, y2: y - 9, stroke: c2, "stroke-width": 3, "stroke-linecap": "round" });
+      } else if (e.kind === "enters") {
+        const zc = { foreground: "#e53935", midground: "#f2c200", background: "#9e9e9e" }[z.zone] || "#9e9e9e";
+        m = el("path", { d: `M${x(t0) - 5},${y - 5} L${x(t0) + 5},${y - 5} L${x(t0)},${y + 4} Z`, fill: zc, stroke: "#222", "stroke-width": 0.7 });
+      } else if (e.kind === "exits_view") {
+        m = el("text", { x: x(t0), y: y + 4, "font-size": 12, "text-anchor": "middle", "font-weight": 700 }, "×");
+      } else {
+        m = el("circle", { cx: x(t0), cy: y, r: 4, fill: css("--card"), stroke: col, "stroke-width": 1.6 });
+      }
+      m.style.cursor = "pointer";
+      const ti = document.createElementNS(NS, "title"); ti.textContent = tip; m.appendChild(ti);
+      m.addEventListener("click", () => seek(t0));
+    });
+  });
+  const ph = el("line", { x1: x(0), x2: x(0), y1: top - 6, y2: H - 18, stroke: css("--accent"), "stroke-width": 2 });
+  playheads.push({ ph, x });
+  const lg = [["▼", "#f2c200", "enters midground"], ["▼", "#e53935", "enters foreground"], ["—", css("--det"), "approaches camera"],
+              ["—", css("--muted"), "moves away"], ["—", css("--c-person"), "stopped"], ["×", css("--ink"), "leaves view"]];
+  let lx = 8; lg.forEach(([s, c, t]) => { el("text", { x: lx, y: H - 4, "font-size": 10, fill: c }, s); el("text", { x: lx + 11, y: H - 4, "font-size": 10, fill: css("--muted") }, t); lx += 24 + t.length * 5.4; });
+}
+
+// ── layered node-link view ────────────────────────────────────────────────
+function renderGraph(svg, info, g, showTemporal) {
+  svg.innerHTML = "";
+  const { N, out } = idx(g);
+  const cols = [[], [], [], [], [], []];
+  g.nodes.forEach(n => cols[TYPE_COL[n.ntype] ?? 5].push(n));
+  cols[3].sort((a, b) => tnum(a.id) - tnum(b.id));
+  cols[4].sort((a, b) => (tnum(a.agent || "") - tnum(b.agent || "")) || (a.t - b.t));
+  const zoneOrder = ["zone:background", "zone:midground", "zone:foreground", "zone:left", "zone:centre", "zone:right"];
+  cols[2].sort((a, b) => zoneOrder.indexOf(a.id) - zoneOrder.indexOf(b.id));
+  const W = 780, colX = [40, 150, 270, 390, 530, 665], gap = 17, top = 30;
+  const H = top + Math.max(...cols.map(c => c.length)) * gap + 20;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("width", "100%");
+  const pos = {};
+  cols.forEach((c, ci) => { const off = top + (H - top - 20 - c.length * gap) / 2; c.forEach((n, i) => pos[n.id] = [colX[ci], off + i * gap + gap / 2]); });
+  const mk = (tag, at, txt) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); if (txt != null) e.textContent = txt; return e; };
+  COL_NAME.forEach((t, i) => svg.appendChild(mk("text", { x: colX[i], y: 14, "font-size": 10.5, "text-anchor": "middle", fill: css("--muted") }, t)));
+  const eg = mk("g", {}); svg.appendChild(eg);
+  const edges = g.edges.filter(e => showTemporal || !["before", "simultaneous_with"].includes(e.rel));
+  const eEls = edges.map(e => {
+    const [x1, y1] = pos[e.s] || [0, 0], [x2, y2] = pos[e.t] || [0, 0];
+    const mx = (x1 + x2) / 2 + (x1 === x2 ? 40 : 0);
+    const p = mk("path", { d: `M${x1},${y1} Q${mx},${(y1 + y2) / 2 + (x1 === x2 ? 0 : 0)} ${x2},${y2}`, fill: "none", stroke: css("--line"), "stroke-width": 1 });
+    eg.appendChild(p); return { e, p };
+  });
+  const labelled = new Set(["Clip", "StaticEntity", "SceneCondition", "Knowledge", "Layout", "Zone", "Aggregate", "Track", "TimeAnchor"]);
+  g.nodes.forEach(n => {
+    const [cx, cy] = pos[n.id]; const col = n.ntype === "Track" ? clsColor(n) : css(TYPE_VAR[n.ntype] || "--n-time");
+    const c = mk("circle", { cx, cy, r: n.ntype === "Event" ? 4 : 6, fill: col, stroke: css("--card"), "stroke-width": 1.2 });
+    c.style.cursor = "pointer"; svg.appendChild(c);
+    if (labelled.has(n.ntype)) {
+      const short = n.ntype === "Track" ? n.id.replace("track:", "T") : n.id.replace(/^(zone:|agg:|scene:|kb:|t:)/, "").replace("max_in:", "max in ").replace("count:", "count ").slice(0, 18);
+      svg.appendChild(mk("text", { x: cx + 9, y: cy + 3.5, "font-size": 10 }, short));
+    } else if (n.ntype === "Event") {
+      svg.appendChild(mk("text", { x: cx + 7, y: cy + 3.5, "font-size": 9, fill: css("--muted") }, `${(n.kind || "").replace("approaches_camera", "approach").replace("exits_view", "exit").replace("moves_away", "away")} ${(+n.t).toFixed(1)}s`));
+    }
+    const show = on => {
+      eEls.forEach(({ e, p }) => { const hit = e.s === n.id || e.t === n.id; p.setAttribute("stroke", on && hit ? css("--accent") : css("--line")); p.setAttribute("stroke-width", on && hit ? 1.8 : 1); });
+      if (!on) return;
+      const a = (n.attrs || []).map(x => `${x[0]} = ${typeof x[1] === "number" ? +x[1].toFixed(3) : x[1]}`).join("; ");
+      const relTxt = (out[n.id] || []).slice(0, 8).map(e => `${e.rel} → ${e.t}`).join(", ");
+      info.innerHTML = `<b>${n.id}</b> <span class="badge">${n.ntype}</span> ${n.label ? "· " + n.label : ""}<br>${a || ""}${relTxt ? "<br><span style='color:var(--muted)'>edges: " + relTxt + ((out[n.id] || []).length > 8 ? " …" : "") + "</span>" : ""}`;
+    };
+    c.addEventListener("mouseenter", () => show(true)); c.addEventListener("mouseleave", () => show(false));
+    c.addEventListener("click", () => { if (n.t != null) seek(+n.t); });
+  });
+}
+
+// ── facts in words ────────────────────────────────────────────────────────
+function facts(el, g) {
+  const { N, out } = idx(g); const rows = [];
+  const A = id => N[id] ? attrs(N[id]) : null;
+  if (A("facade")) rows.push([null, `Building facade colour: ${A("facade").has_colour}`]);
+  rows.push([null, A("road_marking") ? `Road marking in the central lane: ${A("road_marking").marking_type}` : "No road marking in the central lane"]);
+  if (A("vegetation")) rows.push([null, A("vegetation").present_near_road_centre ? "Trees or plants near the road centre" : "No trees or plants near the road centre"]);
+  if (A("scene:illumination")) rows.push([null, `Lighting: ${A("scene:illumination").time_of_day}, glare ${A("scene:illumination").glare_level}`]);
+  g.nodes.filter(n => n.ntype === "Aggregate").forEach(n => {
+    const a = attrs(n);
+    if (n.id.startsWith("agg:count:")) rows.push([null, `Distinct ${(CLS[n.id.slice(10)] || n.id.slice(10)).replace("vehicle", "vehicles").replace("person / cyclist", "persons / cyclists")} seen: ${a.distinct_count}`]);
+    else if (n.id.startsWith("agg:max_in:")) rows.push([null, `Most vehicles at once in the ${n.id.slice(11)}: ${a.max_simultaneous_vehicles}`]);
+  });
+  const KT = { appears: z => `appears${z.zone ? " in the " + z.zone : ""}`, enters: z => `enters the ${z.zone}`, approaches_camera: () => "approaches the camera",
+               moves_away: () => "moves away from the camera", stops: z => `is stopped${z.zone ? " in the " + z.zone : ""}`, exits_view: () => "leaves the view" };
+  g.nodes.filter(n => n.ntype === "Event").sort((a, b) => a.t - b.t).forEach(n => {
+    const z = zonesOf(out, n.id);
+    const span = n.t_end != null ? `${(+n.t).toFixed(1)}–${(+n.t_end).toFixed(1)} s` : `${(+n.t).toFixed(1)} s`;
+    rows.push([+n.t, `${agentName(N, n.agent)} ${(KT[n.kind] || (() => n.kind))(z)}${z.lane && n.kind === "enters" ? " (" + z.lane + " band)" : ""} · ${span}`]);
+  });
+  el.innerHTML = "";
+  rows.forEach(([t, s]) => {
+    const d = document.createElement("div");
+    const ts = document.createElement("span"); ts.className = "t"; ts.textContent = t == null ? "clip" : t.toFixed(1) + " s";
+    if (t != null) ts.onclick = () => seek(t);
+    d.appendChild(ts); d.appendChild(document.createTextNode(s)); el.appendChild(d);
+  });
+}
+
+function questions(c) {
+  const box = $("qs"); box.innerHTML = "";
+  if (!c.questions.length) { box.innerHTML = "<p class='note'>No dataset questions on this clip.</p>"; return; }
+  c.questions.forEach(q => {
+    const d = document.createElement("div"); d.className = "q";
+    const esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    const strip = s => s ? s.replace(/^Scene graph evidence[^\n]*\n/, "") : "(no context: nothing relevant in the graph)";
+    d.innerHTML = `<div class="qhead"><span class="badge">${esc(q.qtype)}</span><b>${esc(q.question)}</b></div>
+      <div class="gt">Ground truth: ${esc(q.answer)}</div>
+      <details><summary class="note" style="cursor:pointer">Show what each graph sends to the VLM</summary>
+        <div class="ctxs"><div><div class="ctxlab m">Motion graph</div><pre>${esc(strip(q.ctx_motion))}</pre></div>
+        <div><div class="ctxlab d">Detector graph</div><pre>${esc(strip(q.ctx_detector))}</pre></div></div></details>`;
+    box.appendChild(d);
+  });
+}
+
+// ── video sync ────────────────────────────────────────────────────────────
+function seek(t) { const v = $("vid"); v.pause(); v.currentTime = Math.max(0, t - 0.3); v.scrollIntoView({ behavior: "smooth", block: "center" }); }
+function rate(r) { $("vid").playbackRate = r; }
+function step(s) { const v = $("vid"); v.pause(); v.currentTime = Math.max(0, v.currentTime + s); }
+function tick() { const t = $("vid").currentTime || 0; playheads.forEach(({ ph, x }) => { ph.setAttribute("x1", x(t)); ph.setAttribute("x2", x(t)); }); requestAnimationFrame(tick); }
+
+function render() {
+  const c = D.clips[cur];
+  document.querySelectorAll(".tab").forEach((b, i) => b.setAttribute("aria-selected", i === cur));
+  $("clipTitle").textContent = `${c.key}  ·  ${c.split || ""}`;
+  if ($("vid").getAttribute("src") !== c.video + "#t=0.1") $("vid").src = c.video + "#t=0.1";
+  renderStats(c);
+  playheads.length = 0;
+  renderTimeline($("tl_m"), c.motion.graph, c.duration || 10);
+  renderTimeline($("tl_d"), c.detector.graph, c.duration || 10);
+  const temporal = [...document.querySelectorAll(".tmpchk")].some(x => x.checked);
+  renderGraph($("g_m"), $("gi_m"), c.motion.graph, temporal);
+  renderGraph($("g_d"), $("gi_d"), c.detector.graph, temporal);
+  facts($("f_m"), c.motion.graph); facts($("f_d"), c.detector.graph);
+  questions(c);
+}
+
+D.clips.forEach((c, i) => {
+  const b = document.createElement("button"); b.className = "tab"; b.type = "button"; b.setAttribute("role", "tab");
+  b.innerHTML = `${c.key.replace("__", " · ")}<small>${c.split || ""}</small>`;
+  b.onclick = () => { cur = i; render(); }; $("tabs").appendChild(b);
+});
+document.querySelectorAll(".tmpchk").forEach(x => x.addEventListener("change", e => { document.querySelectorAll(".tmpchk").forEach(y => y.checked = e.target.checked); render(); }));
+render(); tick();
+</script>
+</body>
+</html>

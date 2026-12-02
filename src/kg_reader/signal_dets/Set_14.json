@@ -1,0 +1,77 @@
+{
+ "camera": "Set_14",
+ "ref": "ref_Set_14.jpg",
+ "frames": 24,
+ "clips": 6,
+ "raw_detections": 159,
+ "heads": [
+  {
+   "box": [
+    0,
+    665,
+    49,
+    752
+   ],
+   "support": 1.0,
+   "conf": 0.83,
+   "name": "signal 1"
+  },
+  {
+   "box": [
+    258,
+    643,
+    280,
+    685
+   ],
+   "support": 0.96,
+   "conf": 0.64,
+   "name": "signal 2"
+  },
+  {
+   "box": [
+    753,
+    537,
+    767,
+    569
+   ],
+   "support": 1.0,
+   "conf": 0.69,
+   "name": "signal 3",
+   "use": false,
+   "check": "faces sideways: visors visible, lamps never lit toward the camera; colour readings came from the wall behind (checked 2026-11-16)"
+  },
+  {
+   "box": [
+    1338,
+    617,
+    1353,
+    645
+   ],
+   "support": 0.75,
+   "conf": 0.49,
+   "name": "signal 4"
+  },
+  {
+   "box": [
+    1346,
+    682,
+    1383,
+    759
+   ],
+   "support": 0.83,
+   "conf": 0.64,
+   "name": "signal 5"
+  },
+  {
+   "box": [
+    1347,
+    711,
+    1382,
+    759
+   ],
+   "support": 0.5,
+   "conf": 0.19,
+   "name": "signal 6"
+  }
+ ]
+}

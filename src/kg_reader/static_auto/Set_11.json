@@ -1,0 +1,90 @@
+{
+ "camera": "Set_11",
+ "frames": 3,
+ "detections": [
+  {
+   "object": "bicycle lane",
+   "count": 1,
+   "where": "centre, near",
+   "support": 1.0
+  },
+  {
+   "object": "building",
+   "count": 4,
+   "where": "right, far",
+   "support": 1.0
+  },
+  {
+   "object": "bush",
+   "count": 3,
+   "where": "centre, near",
+   "support": 1.0
+  },
+  {
+   "object": "construction site",
+   "count": 1,
+   "where": "centre, near",
+   "support": 1.0
+  },
+  {
+   "object": "crosswalk",
+   "count": 1,
+   "where": "centre, near",
+   "support": 0.67
+  },
+  {
+   "object": "palm tree",
+   "count": 8,
+   "where": "left, middle distance",
+   "support": 1.0
+  },
+  {
+   "object": "railway crossing barrier",
+   "count": 1,
+   "where": "left, near",
+   "support": 0.67
+  },
+  {
+   "object": "yellow warning sign",
+   "count": 1,
+   "where": "centre, middle distance",
+   "support": 1.0
+  }
+ ],
+ "vlm_lines": [
+  "road type: intersection",
+  "number of lanes: 4 lanes",
+  "median or divider: no visible median",
+  "crossings: pedestrian crosswalk",
+  "rail or tram tracks: no visible tracks",
+  "traffic signals: no visible traffic signals",
+  "signs: no visible signs",
+  "road markings: no visible road markings",
+  "trees: several trees on both sides",
+  "buildings: several buildings, including a tall building with a distinctive design",
+  "construction: some construction barriers and materials near the left side",
+  "street furniture: no visible street furniture"
+ ],
+ "draft_facts": [
+  "bicycle lane: 1 detected (centre, near)",
+  "building: 4 detected (right, far)",
+  "bush: 3 detected (centre, near)",
+  "construction site: 1 detected (centre, near)",
+  "crosswalk: 1 detected (centre, near)",
+  "palm tree: 8 detected (left, middle distance)",
+  "railway crossing barrier: 1 detected (left, near)",
+  "yellow warning sign: 1 detected (centre, middle distance)",
+  "described: road type: intersection",
+  "described: number of lanes: 4 lanes",
+  "described: median or divider: no visible median",
+  "described: crossings: pedestrian crosswalk",
+  "described: rail or tram tracks: no visible tracks",
+  "described: traffic signals: no visible traffic signals",
+  "described: signs: no visible signs",
+  "described: road markings: no visible road markings",
+  "described: trees: several trees on both sides",
+  "described: buildings: several buildings, including a tall building with a distinctive design",
+  "described: construction: some construction barriers and materials near the left side",
+  "described: street furniture: no visible street furniture"
+ ]
+}

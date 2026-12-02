@@ -1,0 +1,76 @@
+{
+ "camera": "Set_14",
+ "frames": 3,
+ "detections": [
+  {
+   "object": "building",
+   "count": 1,
+   "where": "centre, far",
+   "support": 1.0
+  },
+  {
+   "object": "construction site",
+   "count": 1,
+   "where": "centre, near",
+   "support": 1.0
+  },
+  {
+   "object": "palm tree",
+   "count": 3,
+   "where": "centre, middle distance",
+   "support": 1.0
+  },
+  {
+   "object": "street lamp",
+   "count": 7,
+   "where": "left, middle distance",
+   "support": 1.0
+  },
+  {
+   "object": "street name sign",
+   "count": 2,
+   "where": "centre, middle distance",
+   "support": 1.0
+  },
+  {
+   "object": "traffic light",
+   "count": 2,
+   "where": "left, middle distance",
+   "support": 1.0
+  }
+ ],
+ "vlm_lines": [
+  "road type: intersection",
+  "number of lanes: 4 lanes",
+  "median or divider: no visible median",
+  "crossings: pedestrian crosswalks",
+  "rail or tram tracks: no visible tracks",
+  "traffic signals: multiple traffic lights at intersections",
+  "signs: no visible signs",
+  "road markings: no visible markings",
+  "trees: palm trees, several",
+  "buildings: commercial buildings, including \"Sports Grill\"",
+  "construction: no visible construction",
+  "street furniture: street lamps, traffic lights, crosswalks"
+ ],
+ "draft_facts": [
+  "building: 1 detected (centre, far)",
+  "construction site: 1 detected (centre, near)",
+  "palm tree: 3 detected (centre, middle distance)",
+  "street lamp: 7 detected (left, middle distance)",
+  "street name sign: 2 detected (centre, middle distance)",
+  "traffic light: 2 detected (left, middle distance)",
+  "described: road type: intersection",
+  "described: number of lanes: 4 lanes",
+  "described: median or divider: no visible median",
+  "described: crossings: pedestrian crosswalks",
+  "described: rail or tram tracks: no visible tracks",
+  "described: traffic signals: multiple traffic lights at intersections",
+  "described: signs: no visible signs",
+  "described: road markings: no visible markings",
+  "described: trees: palm trees, several",
+  "described: buildings: commercial buildings, including \"Sports Grill\"",
+  "described: construction: no visible construction",
+  "described: street furniture: street lamps, traffic lights, crosswalks"
+ ]
+}

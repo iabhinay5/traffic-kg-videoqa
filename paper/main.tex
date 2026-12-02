@@ -1,0 +1,600 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\usepackage{xspace}
+
+\newcommand{\pp}{\,pp\xspace}
+\setlength{\emergencystretch}{1.5em}
+
+\begin{document}
+
+\title{From Pixel Facts to a Stored Spatio-Temporal Knowledge Graph:\\
+Knowledge-Augmented Video Question Answering\\ for Urban Traffic Surveillance}
+
+\author{
+\IEEEauthorblockN{Abhinay Prakash}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering}\\
+\textit{IIIT Delhi}, New Delhi, India\\
+abhinay25010@iiitd.ac.in}
+\and
+\IEEEauthorblockN{Anwar Dilawar Shaikh}
+\IEEEauthorblockA{\textit{Dept. of Computer Science and Engineering}\\
+\textit{IIIT Delhi}, New Delhi, India\\
+anwars@iiitd.ac.in}
+}
+
+\maketitle
+
+\begin{abstract}
+Questions about traffic-camera video ask about fine visual attributes, about which road users are present and where,
+and about the order of events. Compact video-language models (VLMs) answer the last two kinds poorly and fail on
+attributes under glare. This report presents a three-stage project on the UDVideoQA benchmark that grounds a VLM in
+facts extracted automatically from the video. \textbf{Stage~1} (KG-VideoQA) builds a five-field record from pixel
+analysis and object detection and adds it to the prompt of a LoRA-tuned Qwen2.5-VL-3B. Under one fixed backbone and
+one deterministic judge on 4,058 morning questions, a question-type router raises Attribution accuracy from 19.9\% to
+64.8\% and weighted overall accuracy by +4.6\pp. \textbf{Stage~2} re-examines this result with held-out cameras and a
+judge-free metric. Unrestricted context hurts (up to $-9.7$\pp on Event Reasoning), the router does not transfer to
+new question wording, and correct clip-specific facts help by +4.9\pp ($p=.009$), so fact quality is the bottleneck.
+A detector-based scene graph with answer-first context gives +2.4\pp on the development split ($p=.018$).
+\textbf{Stage~3} builds a layered spatio-temporal knowledge graph (KG) per clip, stored as a single property-graph file
+from which ten text representations are rendered. The KG holds a static scene layer built without human input,
+traffic-light state timelines, sky-based lighting, per-second object positions, events and airplanes. On 20 held-out
+clips the layered representation makes 51\% of unseen questions answerable, against 33\% for the old graph, at about
+half its size. We release the code, an offline KG viewer, and an experiment plan for a reader model trained to use the KG.
+\end{abstract}
+
+\begin{IEEEkeywords}
+video question answering, knowledge graphs, spatio-temporal scene graphs, traffic surveillance,
+vision-language models, knowledge-based VQA
+\end{IEEEkeywords}
+
+% ======================================================================
+\section{Introduction}
+% ======================================================================
+
+Cameras at city intersections record continuously, and questions asked about their footage are hard for current
+video-language models. A question can ask about a static attribute (``What colour is the building on the right?''),
+about presence and position (``Is there a pedestrian in the foreground?''), about the order of events (``Did the
+white car stop before the light turned green?''), or about a counterfactual. UDVideoQA~\cite{vishal2026udvideoqa}
+measures these abilities with five question types: Basic Understanding (BU), Attribution (Atr), Event Reasoning (ER),
+Reverse Reasoning (RR) and Counterfactual Inference (CI). Its published results show a clear gap: strong models reach
+about 90\% on CI but only about 22\% on morning Attribution.
+
+This project asks one question throughout: \emph{can facts extracted automatically from the video help a VLM
+answer such questions, and in what form should those facts be given?} The work went through three stages, and each
+stage changed the next one:
+
+\begin{enumerate}
+\item \textbf{Stage 1: pixel facts and routing.} A training-free pipeline builds a small per-clip record from pixels and
+a YOLOv8n detector and prepends it to the prompt. A question-type router decides which facts each question may see.
+\item \textbf{Stage 2: honest re-evaluation and a scene graph.} After peer review, we re-tested the claims on held-out
+cameras with a judge-free metric. This showed that context often hurts, that the router was tuned to the test wording,
+and that \emph{correct} facts do help. We replaced the record with a detector-based spatio-temporal scene graph.
+\item \textbf{Stage 3: a stored, layered knowledge graph.} Following the knowledge-based VQA
+framing of OK-VQA~\cite{marino2019okvqa}, the KG becomes a knowledge source that a reader model consults together with
+the video. We designed the KG layers, built them automatically, stored them in a single file per clip, and studied ten
+ways of writing the same facts as text.
+\end{enumerate}
+
+\textbf{Contributions.}
+(i)~A controlled study showing when scene-fact context helps a compact VLM and when it hurts, including the failure of a
+router tuned on test wording (Stages 1--2).
+(ii)~An upper-bound (headroom) experiment showing that correct, clip-specific facts help (+4.9\pp) while plausible facts
+from another clip do not, which locates the bottleneck in fact quality.
+(iii)~A layered spatio-temporal KG built without human input, with static, state, change and context layers, a single
+stored file per clip and ten rendered text views (Stage 3).
+(iv)~A reproducible, documented code base with tests, an offline KG viewer, and a byte-identical rebuild check.
+
+This report describes work in progress. The main planned experiment, a reader trained with versus without the KG,
+has not been run yet; Section~\ref{sec:future} gives its design. We state clearly which numbers are optimistic or come
+from a single rater.
+
+% ======================================================================
+\section{Related Work}
+\label{sec:related}
+% ======================================================================
+
+\textbf{Video question answering.} VideoQA moved from web clips (ActivityNet-QA~\cite{yu2019activitynet},
+MSR-VTT~\cite{xu2016msrvtt}) to benchmarks with dense temporal structure such as NExT-QA~\cite{xiao2021nextqa},
+AGQA~\cite{grunde2021agqa} and STAR~\cite{wu2021star}. Traffic is covered by SUTD-TrafficQA~\cite{xu2021sutd},
+TUMTraffic-VideoQA~\cite{zhou2025tumtraffic} and UDVideoQA~\cite{vishal2026udvideoqa}. UDVideoQA uses continuous
+recordings from fixed intersection cameras under three lighting conditions, which is the setting of this work.
+
+\textbf{Knowledge-based VQA.} OK-VQA~\cite{marino2019okvqa} and A-OKVQA~\cite{schwenk2022aokvqa} ask questions that
+need knowledge beyond the image. FVQA~\cite{wang2018fvqa} answers from knowledge-base triples, KRISP~\cite{marino2021krisp}
+combines implicit and symbolic knowledge, PICa~\cite{yang2022pica} shows that the text format of the visual
+description matters, KAT~\cite{gui2022kat} trains the reader together with the knowledge, and REVEAL~\cite{hu2023reveal}
+uses a memory that includes KG triplets. KnowIT VQA~\cite{garcia2020knowit} brings knowledge to video QA, and
+Video-RAG~\cite{luo2024videorag} adds detector, OCR and speech text to the frames of a long video. In our setting the
+knowledge is not encyclopaedic: it is an automatically extracted graph \emph{of the clip itself}.
+
+\textbf{Scene graphs and structured video memory.} Spatio-temporal scene graphs describe objects and their relations over
+time~\cite{ji2020actiongenome}, and STAR grounds each video in a situation hypergraph~\cite{wu2021star}. Video agents store
+structured memory and query it: DoraemonGPT~\cite{yang2024doraemongpt} keeps space- and time-dominant tables queried by
+SQL, and VideoAgent~\cite{fan2024videoagent} keeps an object memory in a SQL database. Semantic Event
+Graphs~\cite{dixit2026seg} prune a temporal scene graph per question and report similar accuracy with about a tenth of
+the tokens. Closest to us, SGTA~\cite{zhou2026sgta} builds a traffic scene graph with frame, lane and instance nodes and
+queries it with a ReAct-style agent on TUMTraffic-VideoQA. Our KG differs in its explicit layers (static scene,
+object states such as traffic lights, per-second changes, clip context), its automatic static layer, and its single
+stored file from which all text views are rendered. VTKGG~\cite{guo2023vtkgg} and SD-GraphR~\cite{nie2024sdgraphr} build
+traffic and dynamic graphs for images and video QA, and GraphRAG~\cite{edge2024graphrag} and G-Retriever~\cite{he2024gretriever}
+retrieve subgraphs for generation.
+
+\textbf{Writing graphs as text.} How a graph is serialised changes LLM accuracy: Fatemi et al.~\cite{fatemi2024talklikeagraph}
+report gains of 4.8\% to 61.8\% from the choice of encoding; prompt format alone can change accuracy by up to 40\% for
+smaller models~\cite{he2024promptformat}; and plain triples can beat fluent text for knowledge QA~\cite{dai2024llmkg}.
+GraphToken~\cite{perozzi2024graphtoken} instead learns a soft-prompt encoding of the graph. No format wins everywhere,
+which motivates our comparison of ten text views of one KG.
+
+% ======================================================================
+\section{Dataset and Evaluation}
+\label{sec:data}
+% ======================================================================
+
+\textbf{UDVideoQA.} The benchmark~\cite{vishal2026udvideoqa} contains about 16 hours of 1920$\times$1080 intersection video
+from fixed, elevated cameras, cut into 10-second clips, with 28,800 question--answer pairs. Clips are grouped by camera
+set (\texttt{Set\_XX}). Each question has one of five types with a complexity weight: BU 1.0, Atr 1.2, ER 1.3, RR 1.3,
+CI 1.5. Recordings cover morning, afternoon and evening.
+
+\textbf{Splits.} Stage~1 used the five morning camera sets (4,058 questions). From Stage~2 on, splits are \emph{by camera}
+so that no camera is seen both when designing and when testing: a development split (Set\_11, Set\_14, Set\_28;
+300 clips, 2,755 questions), a morning test split (five sets), and held-out afternoon and evening splits (two sets each).
+Set\_11 and Set\_28 show the same location (day and dusk).
+
+\textbf{Metrics.} Stage~1 follows the LLM-as-judge protocol of UDVideoQA with a local, deterministic judge
+(Qwen2.5-14B-Instruct~\cite{qwen2025qwen25}, greedy decoding) and the complexity-weighted accuracy
+\begin{equation}
+\mathrm{Acc}_w = \frac{\sum_{i} S_i\, w_{c_i}}{\sum_{i} w_{c_i}},
+\end{equation}
+where $S_i\in\{0,1\}$ is the judge's verdict and $w_{c_i}$ the weight of the question's type. Because judge models
+disagree with each other, Stage~2 adds a \emph{judge-free} metric for yes/no questions: a prediction is correct when its
+polarity (yes/no) matches the ground truth; questions whose polarity cannot be determined are excluded and the coverage
+is reported. It agrees with the Stage~1 judge on 96--97\% of items. All comparisons are paired on the same questions and
+tested with the exact McNemar test~\cite{mcnemar1947}.
+
+% ======================================================================
+\section{Stage 1: Pixel Facts and Question-Type Routing}
+\label{sec:stage1}
+% ======================================================================
+
+\subsection{Method}
+For each clip, the pipeline computes:
+(i)~the dominant \emph{building colour} inside a fixed per-camera region, after removing glare ($V>220$) and sky pixels,
+mapped to a small colour vocabulary with HSV rules;
+(ii)~the \emph{road marking} in the centre lane, classified from the shape of the largest bright connected component
+(keep-clear box, X-marking, line);
+(iii)~YOLOv8n~\cite{jocher2023yolov8} detections on two frames: vehicle count and type, pedestrian presence and count,
+and traffic-light presence.
+These five fields form the per-clip record, built in under 250\,ms on a CPU. A keyword retriever selects the fields that
+match words in the question, and the selected fields are prepended to the question as a short text block. The VLM is
+Qwen2.5-VL-3B~\cite{qwen2025vl} with a LoRA adapter~\cite{hu2022lora} trained on the official training split; it is the
+same model for every condition.
+
+An ablation showed two failure modes, which led to a \textbf{question-type router} placed before retrieval: Attribution
+questions may only see the colour and road-marking fields, Event Reasoning questions see no facts, and the other types
+are unrestricted. The router is reported in two forms: \emph{oracle} (uses the dataset's question-type label, an upper
+bound) and \emph{predicted} (regular expressions on the question text).
+
+\subsection{Results}
+Table~\ref{tab:stage1} gives the main result. The un-routed record raises Attribution by +19.1\pp but costs 6.9\pp on
+Event Reasoning. The Attribution ablation (Table~\ref{tab:ablation}) shows why: colour and road marking alone reach
+66.0\%, and adding the YOLO facts drops this to 39.0\%. The detector facts are irrelevant to attribute questions and
+dilute the prompt. With the router, Attribution recovers to 64.8\% (predicted) and the ER loss is no longer
+significant ($p=0.59$). Overall weighted accuracy improves by +4.6\pp instead of +1.3\pp. Oracle and predicted routing
+do not differ significantly ($p=1.0$). Under a stricter judge prompt the Attribution and ER effects hold; a small CI
+gain turns into a significant $-3.9$\pp loss, which we could not separate from generation noise.
+Fig.~\ref{fig:stage1} shows the per-type picture.
+
+\begin{table}[t]
+\caption{Stage 1 main result: LoRA-tuned Qwen2.5-VL-3B on 4,058 UDVideoQA morning questions, same deterministic judge
+for all rows. Overall is complexity-weighted.}
+\label{tab:stage1}
+\centering
+\setlength{\tabcolsep}{3.6pt}
+\begin{tabular}{lrrrrrr}
+\toprule
+System & BU & Atr & ER & RR & CI & Overall \\
+\midrule
+No facts (baseline)        & 95.3 & 19.9 & 60.2 & 47.9 & 87.3 & 67.1 \\
++ facts, un-routed         & 96.0 & 39.0 & 53.3 & 47.9 & 90.9 & 68.4 \\
++ facts, router (oracle)   & 95.2 & 65.8 & 59.5 & 48.2 & 88.8 & 71.7 \\
++ facts, router (predicted)& 95.1 & 64.8 & 59.5 & 48.6 & 88.9 & 71.7 \\
+\midrule
+$\Delta$ predicted vs.\ baseline & $-0.2$ & \textbf{+44.9} & $-0.7$ & +0.7 & +1.6 & \textbf{+4.6} \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+{\footnotesize $n$: BU 918, Atr 403, ER 912, RR 906, CI 919.}
+\end{table}
+
+\begin{table}[t]
+\caption{Stage 1 ablation on the 403 Attribution questions (same backbone and judge).}
+\label{tab:ablation}
+\centering
+\begin{tabular}{llr}
+\toprule
+& Facts given & Acc. (\%) \\
+\midrule
+A & none & 19.4 \\
+B & building colour & 31.0 \\
+C & colour + road marking & \textbf{66.0} \\
+D & C + YOLO facts (un-routed) & 39.0 \\
+E & D through the router (oracle / predicted) & 65.8 / 65.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/stage1_router_full.pdf}
+\caption{Stage 1 on the full morning set: no facts vs.\ un-routed facts vs.\ routed facts, per question type.}
+\label{fig:stage1}
+\end{figure}
+
+\subsection{What review and re-checking found}
+The Stage~1 paper was not accepted. The reviews and our own checks raised five problems: the ``knowledge graph'' was a
+flat five-field record; the router's rules were written while looking at the test questions; the judge came from the
+same model family as the backbone; there was no human evaluation; and the baselines were weak. Re-checking the code also
+showed that the VLM sampled video at 1\,fps, not the 8\,fps we had reported. Stage~2 was designed to answer these points.
+
+% ======================================================================
+\section{Stage 2: Re-evaluation and a Spatio-Temporal Scene Graph}
+\label{sec:stage2}
+% ======================================================================
+
+\subsection{Protocol}
+We fixed the camera-based splits of Section~\ref{sec:data}, moved all design choices to the development split, wrote
+each hypothesis and its decision threshold down \emph{before} running the experiment, and used the judge-free metric
+with paired McNemar tests. Fifteen context conditions were implemented, including the old record (flat and routed),
+self-captions written by the VLM, extra frames, contrast enhancement and an instruction-only prompt.
+
+\subsection{Unrestricted context hurts, and the router does not transfer}
+Table~\ref{tab:stage2} summarises the held-out results. On the morning test split the flat record costs 3.4\pp overall
+and 9.7\pp on Event Reasoning; every free-text context (self-captions, extra frames) also hurts. The routed record looks
+safe ($-0.3$\pp) only because its rules match the test wording; on the afternoon and evening splits the regular
+expressions almost never fire (Event Reasoning recall falls from 0.70 to 0.003), so the router switches itself off. A
+learned router (TF--IDF and logistic regression trained on the training split) was better but still brittle. The sign of
+the context effect also changes across splits: the old record helps slightly in the evening (+2.7\pp, $p=.11$). We
+tested whether this happens because context helps more when the video is dark (pre-declared test on per-clip brightness,
+with an instruction-only control). It does not: the evening gain is a camera effect, not a darkness effect. The
+practical lesson is that single-split evaluation misleads.
+
+\begin{table}[t]
+\caption{Stage 2: judge-free accuracy (yes/no questions) of the LoRA-tuned 3B model on held-out splits; differences
+are against ``none'', paired McNemar.}
+\label{tab:stage2}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{lrrr}
+\toprule
+Condition & Morning test & Afternoon & Evening \\
+ & ($n$=2,026) & ($n$=710) & ($n$=821) \\
+\midrule
+none & 86.7 & 73.0 & 64.1 \\
+old record, flat & $-3.4^{***}$ & $-3.0^{\dagger}$ & +2.7 \\
+old record + regex router & $-0.3$ & $-3.0$ & +2.7 \\
+self-caption & $-1.0$ to $-1.6$ & $-2.1$ & +2.1 \\
+instruction only & +0.8 & $-5.1^{**}$ & $-3.4^{*}$ \\
+scene graph (motion, v2) & -- & $-0.7$ & -- \\
+\bottomrule
+\end{tabular}
+\\[2pt]
+{\footnotesize $^{\dagger}p=.05$, $^{*}p<.05$, $^{**}p<.01$, $^{***}p<10^{-6}$. On afternoon and evening the regex router never fires,
+so it equals the flat record. The morning self-caption row is the range over self-caption, extra frames and contrast enhancement.}
+\end{table}
+
+\subsection{Headroom: do correct facts help at all?}
+Before building more perception, we tested the upper bound (pre-declared thresholds). For each afternoon question, the
+context was the \emph{other} questions of the same clip with their dataset answers (correct, clip-specific facts,
+\texttt{loo\_gt}). The control used the same number of question--answer pairs from another clip of the same camera
+(\texttt{loo\_other}), in the same format. Correct facts raised accuracy from 73.0\% to 77.9\% (+4.9\pp, $p=.009$),
+with +12.0\pp on Event Reasoning ($p=.003$). Facts from the wrong clip did not help ($-2.0$\pp) and hurt
+Counterfactual Inference ($-10.3$\pp, $p=.002$). The gap between the two was +6.9\pp ($p=6.5\times10^{-5}$).
+\textbf{The model can use facts; the facts must be correct.} The bottleneck is fact quality, i.e.\ perception.
+
+\subsection{Scene graph and detector perception}
+The first scene graph (STSG) tracked agents from pixel motion: a per-clip median background, foreground masks that
+ignore glare flicker, and Hungarian matching. Each camera calibrated itself from its own clips (road extent, depth zones
+background / midground / foreground, image lanes). The graph is a typed multigraph with static entities, agents, events
+with times, time anchors and a small traffic-rule layer from the MUTCD~\cite{fhwa2009mutcd}. A diagnostic showed that
+pixel motion misses everything stationary and distant, merges headlights at night, and creates ghost tracks when the
+camera shakes. A side-by-side comparison with YOLO11x~\cite{jocher2024yolo11} and BoT-SORT~\cite{aharon2022botsort},
+with filters for short, sky, fixture, low-confidence and duplicate tracks, was clearly better on every failure mode. So
+perception switched to the detector. Rules for parked agents and stop speed measured in box heights per second raised
+the intrinsic graph check (templated questions answered from the graph alone) on the development split from 0.839 to
+0.853 mean balanced accuracy.
+
+\subsection{Answer-first context}
+The headroom test suggested that a few short, correct statements help more than about 20 raw triples. The
+\emph{answer-first} context opens with 1--4 plain sentences derived from the graph for what the question asks (events in
+the question's time window, counts, presence), followed by a few supporting triples. On the development split
+(judge-free, $n=922$): none 69.6\%, self-caption 67.1\% ($-2.5$\pp), answer-first detector graph \textbf{72.0\%}
+(+2.4\pp, $p=.018$; BU +1.8, ER +2.2, CI +3.1). This met the pre-declared ``go'' criterion, but it is optimistic: the
+context design and the detector rules were developed on these clips.
+
+% ======================================================================
+\section{Stage 3: A Layered, Stored Spatio-Temporal Knowledge Graph}
+\label{sec:stage3}
+% ======================================================================
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  >={Stealth[length=3pt]},
+  box/.style={draw=black!50, fill=black!4, rounded corners=1.5pt, align=center, inner sep=3pt, minimum height=0.9cm},
+  srv/.style={box, fill=blue!7, draw=blue!55},
+  cpu/.style={box, fill=green!7, draw=green!50!black},
+  outb/.style={box, fill=orange!10, draw=orange!70!black},
+  flow/.style={->, draw=black!60, line width=0.5pt},
+]
+\node[box, text width=1.6cm] (vid) at (0,0) {10-s clip\\(1920$\times$1080)};
+\node[srv, text width=3.4cm] (det) at (3.3,1.35) {YOLO11x + BoT-SORT tracks\\+ filters (per clip)};
+\node[srv, text width=3.4cm] (sig) at (3.3,0.2) {traffic-light heads\\(YOLO, per camera)};
+\node[srv, text width=3.4cm] (sta) at (3.3,-0.95) {Grounding DINO + Qwen 3B\\scene draft (per camera)};
+\node[srv, text width=3.4cm] (sky) at (3.3,-2.1) {airplane pass\\(full frame + sky tiles)};
+\node[cpu, text width=3.3cm] (st) at (7.4,1.35) {objects: zones, lanes, movement,\\parked, entries, snapshots};
+\node[cpu, text width=3.3cm] (ss) at (7.4,0.2) {light state timelines,\\sky / weather, lighting};
+\node[cpu, text width=3.3cm] (sb) at (7.4,-0.95) {static layer: clean-up,\\location linking (SIFT+RANSAC)};
+\node[cpu, text width=3.3cm] (sp) at (7.4,-2.1) {plane pieces joined,\\movement rule};
+\node[outb, text width=2.2cm, minimum height=2.6cm] (kg) at (11.2,-0.37) {\textbf{kg.json}\\single stored\\property graph\\per clip};
+\node[outb, text width=2.6cm] (views) at (14.6,0.55) {text views R2--R10\\(rendered from the file)};
+\node[outb, text width=2.6cm] (viz) at (14.6,-0.6) {offline viewer,\\Cypher export};
+\node[box, text width=2.6cm] (rd) at (14.6,-1.75) {reader model\\(video + KG + question)};
+\foreach \s in {det,sig,sta,sky} \draw[flow] (vid.east) -- (\s.west);
+\draw[flow] (det) -- (st); \draw[flow] (sig) -- (ss); \draw[flow] (sta) -- (sb); \draw[flow] (sky) -- (sp);
+\foreach \s in {st,ss,sb,sp} \draw[flow] (\s.east) -- (kg.west);
+\draw[flow] (kg.east) -- (views.west); \draw[flow] (kg.east) -- (viz.west); \draw[flow, dashed] (kg.east) -- (rd.west);
+\node[font=\scriptsize\itshape, text=blue!60!black] at (3.3,2.15) {models (GPU server)};
+\node[font=\scriptsize\itshape, text=green!40!black] at (7.4,2.15) {deterministic rules (CPU)};
+\end{tikzpicture}
+\caption{Stage 3 pipeline. Models only extract evidence (blue); all facts are derived by deterministic rules (green)
+and stored once per clip in \texttt{kg.json}. Every text view is rendered from that file. The dashed arrow is the
+planned trained reader (Section~\ref{sec:future}).}
+\label{fig:overview}
+\end{figure*}
+
+\subsection{Motivation and design}
+Our supervisor's goal for this stage was a model that \emph{reads the KG together with the video} to answer, in the spirit
+of OK-VQA~\cite{marino2019okvqa}. Two design ideas guided the KG: (1)~keep static facts (the place) separate from
+temporal facts (what happens), and (2)~describe each moment and derive movement by comparing moments. An analysis of the
+2,755 development questions with a keyword tagger showed what questions need: 61\% need temporal facts, 60\% object
+facts and 34\% static facts, while only about 10\% need reasoning beyond the facts. The old graph fully covered only 3\%.
+In an early study on 8 clips, 32 of the 43 unanswerable questions were caused by \emph{missing fact types}
+(traffic-light state, turns, weather, counted trees and lanes, aircraft, signs) rather than wrong facts. So the main
+lever is coverage.
+
+\subsection{Layers}
+The KG has four layers (Fig.~\ref{fig:overview}):
+
+\textbf{Static layer (the place).} Grounding DINO~\cite{liu2024groundingdino} with a fixed vocabulary on three frames per
+camera, plus a zero-shot scene description by Qwen2.5-VL-3B with a fixed prompt, give a draft. A rule-based clean-up
+drops the VLM's invented absence claims (``no visible road markings''), states counts above three as ``several'', and keeps
+a pixel road marking only if it appears in at least half of the camera's clips. Cameras that show the same place are
+linked automatically by SIFT~\cite{lowe2004sift} matching with RANSAC~\cite{fischler1981ransac} on reference frames
+(same place: 53 inliers; different places: 6--7; threshold 25), so static facts belong to a \emph{location}. A building
+facade colour is estimated from daylight clips only.
+
+\textbf{State layer (fixed objects whose state changes).} Traffic-light heads are found once per camera with YOLO
+(kept if seen in at least 40\% of 24 sampled frames). Their colour is then read in every frame after aligning the frame
+to a reference frame by phase correlation, which handles camera shake. This gives a state timeline per light, e.g.\ red
+0--5.3\,s, then green. Heads that face away are never lit and are dropped automatically; one sideways head had to be
+removed by a one-minute human check. Because visible heads face the camera, the KG states that they control traffic
+moving \emph{away} from the camera. Without this fact, a model had wrongly concluded that a car driving towards the
+camera ran a red light.
+
+\textbf{Change layer (objects over time).} From the detector tracks, each object gets an image zone path
+(background $\rightarrow$ midground $\rightarrow$ foreground, from the box's bottom edge), image lane (left / centre /
+right), a movement description, a parked flag (movement range under 0.4 box heights), zone entries, first and last
+sighting, and ``in front of'' relations. Positions are stored every second.
+
+\textbf{Context layer (the clip).} Time of day comes from sky brightness, not whole-frame brightness, which had called
+dusk ``daylight'': $\geq$170 daylight, 110--170 evening, 60--110 dusk, below 60 night (the bands separate all daytime
+skies, 186--210, from all dusk clips, $\leq$151). A sky and weather line (cloud share, sky colour) is added, and
+``no rain visible'' is written only for clear skies. Vehicle colours are reported in daylight only.
+
+\textbf{Airplanes.} Some questions ask about aircraft, but the car tracker drops them (sky filter). A separate pass runs
+the YOLO airplane class on the full frame and on four overlapping tiles of the sky region at about twice the zoom. Tiling
+raised the number of plane-question clips with a detected plane from 3 of 7 to 7 of 7, but also produced 21 clips with
+false alarms (street-lamp heads, roof edges). A movement rule removes them: a tile detection is kept only if it moves
+sideways by at least 3\% of the image width (real planes 4.6--24\%, false alarms at most 1.3\%). After the rule there
+were no false alarms, and one extra real plane was found in a clip without a plane question (Fig.~\ref{fig:planes}).
+The threshold was chosen on these same clips, so this result is optimistic. Because recall is not perfect, the KG uses a
+\emph{positive-facts-only} policy: it states planes it saw, and never states ``no plane''.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{figures/airplane_crops.jpg}
+\caption{Airplane detection on sky tiles. Top: detections kept by the movement rule (all real airplanes). Bottom:
+examples rejected by the rule (street-lamp heads, a roof edge).}
+\label{fig:planes}
+\end{figure*}
+
+\subsection{One stored KG and ten text views}
+Every clip has one file, \texttt{kg.json}, in the property-graph model used by Neo4j~\cite{robinson2015neo4j}:
+labelled nodes and typed relationships, both with properties (Table~\ref{tab:schema}). Static lines are kept verbatim
+and in order, object facts are node properties, and positions are \texttt{AT} relationships with a time, lane and image
+coordinates. Every text view is rendered from this file alone. We checked that rendering from a folder containing only
+\texttt{kg.json} reproduces every view byte for byte. Over the 28 development clips used in this stage, a KG has on
+average 41 nodes (33--51) and 114 relationships (38--234). A Cypher export loads each KG into Neo4j.
+
+\begin{table}[t]
+\caption{KG schema and counts over the 28 study clips.}
+\label{tab:schema}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.35cm}>{\raggedright\arraybackslash}p{5.45cm}}
+\toprule
+Node label (count) & Main properties / relationships \\
+\midrule
+Clip (28), Location (28) & duration, lighting; \texttt{FILMED\_AT} \\
+SceneObject (535), Weather (28), ClipFact (130) & static and context facts as ordered text; \texttt{HAS} \\
+Zone (88) & background / midground / foreground / sky; \texttt{NEARER\_THAN} \\
+Vehicle (188), Person (16), Aircraft (4) & type, colour, seen from/to, parked, movement, zone path, lanes;
+\texttt{CONTAINS}, \texttt{FIRST\_SEEN\_IN}, \texttt{ENTERS}, \texttt{LEAVES\_VIEW\_FROM} \{t\},
+\texttt{IN\_FRONT\_OF} \{from, to\}, \texttt{AT} \{t, lane, x, y\} (1,345) \\
+TrafficLight (45), LightState (58) & faces, controls; \texttt{HAS\_STATE} \{from, to\}, \texttt{NEXT} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The ten views (Table~\ref{tab:views}) cover the main styles in the literature: triples, layered text, change logs,
+tables, a narrative, an event graph with Allen interval relations~\cite{allen1983intervals}, raw snapshots, a symbolic
+grid, JSON and a Cypher script. For example, the fact ``car \#3 drives toward the camera, enters the foreground at 4.6\,s
+and leaves at 6\,s, while signal~1 is red until 5.3\,s'' appears in R3 as \texttt{3-4s: car \#3 moves: toward camera},
+in R6 as \texttt{E10: car \#3 enters foreground [4.6, 4.6]} with \texttt{E1 contains E10}, and in R8 as the row
+\texttt{car \#3 M M M M M F F . . .} next to \texttt{light signal 1 R R R R R R G G G G}.
+
+\begin{table}[t]
+\caption{The ten text views of one KG (mean size over 28 clips). R1 is the earlier graph, kept as a baseline; R2--R10
+are rendered from \texttt{kg.json}.}
+\label{tab:views}
+\centering
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{llr}
+\toprule
+View & Idea & Chars \\
+\midrule
+R1 old graph & loose triples (Stage 2 graph) & 7,193 \\
+R2 layered & static / spatial / temporal / context & 3,998 \\
+R3 frame changes & only what changed, per second & 2,777 \\
+R4 tables & one row per object and light & 2,500 \\
+R5 narrative & plain-language story & 2,739 \\
+R6 event graph & intervals + Allen relations & 3,586 \\
+R7 snapshots & positions per second, nothing derived & 4,239 \\
+R8 grid & one zone letter per object per second & 2,321 \\
+R9 JSON & layered facts, machine-readable & 4,239 \\
+R10 Neo4j & property graph as Cypher & 6,496 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Offline KG viewer}
+To inspect and explain the KG, an offline viewer shows the clip with detector boxes, zone lines and light states next to
+a drawing of \texttt{kg.json} laid out by layer (Fig.~\ref{fig:viewer}). A time slider drives both: relationships that
+are true at the current second are highlighted, objects out of view fade, and clicking a node shows everything stored
+about it. Other tabs show the ten text views with the current moment highlighted. The page needs no internet connection.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/kg_viewer.png}
+\caption{The offline KG viewer on Set\_28 clip 000 at $t=6$\,s. Left: frames with detector boxes and light states.
+Right: the stored KG. Static facts sit on the left, the clip and the traffic lights with their state timeline in the
+middle, then the image zones and the objects. Orange edges are true at the current time: both lights are green after
+5.3\,s, cars \#1--\#7 are linked to the zone they are in, and the airplane is in the sky zone.}
+\label{fig:viewer}
+\end{figure*}
+
+% ======================================================================
+\section{Stage 3 Results}
+\label{sec:stage3results}
+% ======================================================================
+
+The numbers in this section measure \emph{answerability}: whether the facts in a representation let a reader answer a
+question correctly. Each answer was compared with the dataset answer by a single LLM-assisted rater, and no human second
+rating has been done yet. They are therefore indicative, not final; Section~\ref{sec:future} describes the automatic,
+model-based evaluation that replaces them.
+
+\textbf{Fair test of the representations.} The pipeline was frozen (md5 checksums) before 20 new development clips were
+drawn at random (seed 2026), with 180 questions never looked at during design. The old graph (R1) answered 58.5 of 180
+(33\%), the layered views R2 and R3 92.5 (51\%), while R3 is about a fifth of R1's size in that test. Confidently wrong
+statements were 5 for R1 and 11 for R2/R3: dusk colours (4), trucks typed as cars (2), a lane-change artefact (1) and
+shared perception errors (4). The two largest causes were fixed afterwards (colour only in daylight, sky-based lighting);
+because this happened after the test, the fixes still need a new held-out sample.
+
+\textbf{Automatic static layer.} On 40 random unseen questions about static facts, the old automatic scene facts allowed
+8.5 answers, the raw automatic draft 15.0, the cleaned draft 18.0, the cleaned draft with location linking 22.0, and a
+hand-written static layer 23.5. The automatic layer thus reaches almost the hand-written level with no human input and no
+confidently wrong answers. As a side test we also tried Mirage~\cite{cactus2026mirage}, a 51M-parameter on-device VLM,
+on full frames and overlapping tiles. Used alone it scored 11 of 40 and invented objects (traffic cones, tents). Its
+OCR and scene fields added to our layer gave 23.5, but that +1.5 was observed on the same questions, so we did not
+adopt it.
+
+\textbf{Traffic lights.} State timelines from the automatically detected heads matched those from hand-marked heads on
+every clip, and agreed with the dataset answers we checked (e.g.\ Set\_28 clip 000: red until 5.3\,s, then green).
+
+\textbf{Querying the graph instead of reading it.} Twelve generic Cypher-style templates answered questions directly
+from R10. On all 28 clips, 41\% of the questions matched a template and 80\% of those (78 of 97) were correct; on the 20
+fair clips 34\% matched and 73\% were correct. The routing of questions to templates was fixed on the fair clips, so these
+numbers are optimistic. Presence, lighting and weather templates were reliable (29/29, 12/13, 6/6). About 60\% of the
+questions (turns, yielding, sound, hypotheticals, ``why'') cannot be answered by any query, because the KG has no such
+facts or the question needs reasoning.
+
+\textbf{A small model reading the views.} In a one-clip interactive test with Qwen2.5-VL-3B in text-only mode, the readable
+views (R7, R2, R5, R6) worked best. The 3B model mostly answered ``unknown'' from tables (R4), the grid (R8) and the Cypher
+script (R10). Neo4j is useful for querying, not as reading material for a small model.
+
+\textbf{Reproducibility.} Rebuilding all 28 clips twice gives byte-identical files. One early bug made the order of
+\texttt{IN\_FRONT\_OF} relationships depend on Python set ordering; it is now sorted. Finally, the submitted repository
+was checked by rebuilding all 28 KGs and their views from the repository code and comparing every file with the original
+outputs.
+
+% ======================================================================
+\section{Discussion and Limitations}
+\label{sec:discussion}
+% ======================================================================
+
+\textbf{What we learned.} (1)~A single benchmark split can make context look helpful or harmful; camera-held-out splits
+and judge-free metrics changed our conclusions. (2)~Rules tuned while looking at test wording do not transfer. (3)~The model
+does use correct facts, so the effort belongs in fact quality and coverage. (4)~A good fact representation separates the
+place, the states of fixed objects, the changes over time and the clip context, and states only what perception can
+support.
+
+\textbf{Limitations.} Stage~1 results use an LLM judge from the same family as the backbone and a router designed on the
+test questions. Stage~3 answerability scores come from a single LLM-assisted rater and some thresholds (airplane movement,
+template routing) were set on the clips they are reported on. The KG has no facts yet for turns and lane changes (a road
+map exists for one camera only), railway-barrier state, animals or yielding. The detector misses far pedestrians and cars
+at dusk. Only about 12 camera sets have videos available on our server, and 73 development clips have no video.
+
+% ======================================================================
+\section{Planned Experiments}
+\label{sec:future}
+% ======================================================================
+
+The next phase follows the knowledge-reader design: knowledge source = the stored KG (plus the traffic-rule layer);
+retriever = whole KG or a question-relevant subgraph; reader = Qwen2.5-VL-3B reading frames, KG text and question.
+The KG builder will be frozen (md5) before every experiment.
+\begin{itemize}
+\item \textbf{E0}: text-only answers from each of the ten views on the 28 clips (script ready).
+\item \textbf{E1}: zero-shot reader with video + KG vs.\ no context, self-captions and Video-RAG-style detector
+text~\cite{luo2024videorag}.
+\item \textbf{E2 (main)}: the same model fine-tuned with and without the KG on the same training clips, tested on
+held-out cameras, with a focus on ER and RR.
+\item \textbf{E3--E6}: KG format under training; whole KG vs.\ a question-pruned subgraph~\cite{dixit2026seg};
+layer ablation (static / state / change / context); robustness to KG errors.
+\end{itemize}
+
+% ======================================================================
+\section{Conclusion}
+% ======================================================================
+
+Over three stages, this project moved from a five-field pixel record with a hand-written router to a layered
+spatio-temporal knowledge graph stored once per clip. Stage~1 showed large Attribution gains with routing. Stage~2 showed,
+on held-out cameras, that these gains do not transfer as claimed, but that correct clip-specific facts do help. Stage~3
+therefore built a KG with much wider coverage (static scene, light states, per-second changes, context and airplanes)
+without human input. In a fair test it makes half of unseen questions answerable, against a third for the earlier
+graph. The next step is to train a reader that uses this KG together with the video.
+
+\section*{Code Availability}
+The code is organised in one repository by stage (\texttt{src/kg}, \texttt{src/stsg}, \texttt{src/kg\_reader},
+\texttt{scripts/stage1}, \texttt{scripts/stage2}), with tests, the offline viewer and instructions to rebuild every KG.
+Dataset videos and frames are not redistributed.
+
+\section*{Acknowledgment}
+We thank the authors of UDVideoQA for releasing the benchmark.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}

@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+
+# Secrets / environment
+.env
+*.env
+
+# Data (UDVideoQA videos, frames and per-clip packs are NOT part of this repository)
+data/
+*.mp4
+*.avi
+*.mov
+# reference frames taken from the dataset videos (regenerate with scripts/stage2/rv34_signal_detect.py)
+src/kg_reader/signal_dets/*.jpg
+src/kg_reader/static_auto/*.jpg
+src/kg_reader/ref_*.jpg
+
+# Model weights
+*.pt
+*.pth
+*.bin
+*.safetensors
+*.ckpt
+
+# Logs
+*.log
+wandb/
+
+# LaTeX build files
+paper/*.aux
+paper/*.bbl
+paper/*.blg
+paper/*.log
+paper/*.out
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

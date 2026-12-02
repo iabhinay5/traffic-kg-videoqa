@@ -1,0 +1,78 @@
+{
+ "camera": "Set_28",
+ "frames": 3,
+ "detections": [
+  {
+   "object": "building",
+   "count": 3,
+   "where": "centre, middle distance",
+   "support": 1.0
+  },
+  {
+   "object": "construction site",
+   "count": 1,
+   "where": "centre, near",
+   "support": 0.67
+  },
+  {
+   "object": "palm tree",
+   "count": 2,
+   "where": "left, far",
+   "support": 1.0
+  },
+  {
+   "object": "street lamp",
+   "count": 2,
+   "where": "centre, far",
+   "support": 1.0
+  },
+  {
+   "object": "traffic light",
+   "count": 1,
+   "where": "centre, middle distance",
+   "support": 1.0
+  },
+  {
+   "object": "yellow warning sign",
+   "count": 1,
+   "where": "centre, middle distance",
+   "support": 0.67
+  }
+ ],
+ "vlm_lines": [
+  "road type: straight road",
+  "number of lanes: 2 lanes in each direction",
+  "median or divider: no visible median",
+  "crossings: pedestrian crosswalk at the intersection",
+  "rail or tram tracks: no visible tracks",
+  "traffic signals: traffic lights at the intersection",
+  "signs: no visible signs",
+  "road markings: no visible markings",
+  "trees: several palm trees along the road",
+  "buildings: several multi-story buildings, including a parking garage on the right side",
+  "construction: no visible construction",
+  "street furniture: streetlights and traffic lights",
+  "camera position: elevated, capturing the intersection and surrounding area"
+ ],
+ "draft_facts": [
+  "building: 3 detected (centre, middle distance)",
+  "construction site: 1 detected (centre, near)",
+  "palm tree: 2 detected (left, far)",
+  "street lamp: 2 detected (centre, far)",
+  "traffic light: 1 detected (centre, middle distance)",
+  "yellow warning sign: 1 detected (centre, middle distance)",
+  "described: road type: straight road",
+  "described: number of lanes: 2 lanes in each direction",
+  "described: median or divider: no visible median",
+  "described: crossings: pedestrian crosswalk at the intersection",
+  "described: rail or tram tracks: no visible tracks",
+  "described: traffic signals: traffic lights at the intersection",
+  "described: signs: no visible signs",
+  "described: road markings: no visible markings",
+  "described: trees: several palm trees along the road",
+  "described: buildings: several multi-story buildings, including a parking garage on the right side",
+  "described: construction: no visible construction",
+  "described: street furniture: streetlights and traffic lights",
+  "described: camera position: elevated, capturing the intersection and surrounding area"
+ ]
+}

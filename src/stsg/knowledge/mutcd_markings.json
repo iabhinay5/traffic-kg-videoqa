@@ -1,0 +1,99 @@
+{
+  "_source": "FHWA Manual on Uniform Traffic Control Devices (MUTCD), 2009 Edition, Part 3 Chapter 3B (https://mutcd.fhwa.dot.gov/htm/2009/part3/part3b.htm) and Part 8 Chapter 8B (https://mutcd.fhwa.dot.gov/htm/2009/part8/part8b.htm). Meanings are paraphrased from the cited sections. UDVideoQA is recorded in Arizona, which follows the national MUTCD.",
+  "_policy": "This file covers every transverse, word/symbol and grade-crossing marking class in the cited sections, not only those seen in UDVideoQA. It was written from the standard before any test answers were consulted. A class is attached to a clip only when the pixel classifier detects a marking whose geometry maps to it (shape_to_classes); when one shape maps to several classes, all are attached as candidates.",
+  "classes": {
+    "do_not_block_marking": {
+      "name": "Do Not Block Intersection marking",
+      "mutcd_section": "3B.17",
+      "forms": "wide solid white outline of the area; optionally with white cross-hatching inside or a DO NOT BLOCK / KEEP CLEAR word message",
+      "meaning": "marks an area that vehicles must not stop in or block",
+      "typical_location": "an intersection area or crossing near a traffic signal, railroad crossing or other control where queued vehicles could stop inside it",
+      "driver_rule": "do not enter the marked area unless it can be fully cleared; never stop inside it",
+      "accompanying_sign": "Do Not Block Intersection (R10-7) or Do Not Stop On Tracks (R8-8)"
+    },
+    "grade_crossing_rxr_marking": {
+      "name": "Highway-rail grade crossing pavement marking (X and RR)",
+      "mutcd_section": "8B.27",
+      "forms": "a large white X with the letters RR, placed in each approach lane in advance of the crossing",
+      "meaning": "warns that a railroad or light-rail grade crossing is ahead",
+      "typical_location": "approach lanes in advance of a highway-rail grade crossing",
+      "driver_rule": "slow down and be prepared to stop for an approaching train",
+      "accompanying_sign": "Grade Crossing Advance Warning sign"
+    },
+    "grade_crossing_stop_line": {
+      "name": "Stop line at a grade crossing",
+      "mutcd_section": "8B.28",
+      "forms": "white transverse line at right angles to the traveled way",
+      "meaning": "the point behind which vehicles must stop when the crossing is active",
+      "typical_location": "no closer than 15 feet in advance of the nearest rail",
+      "driver_rule": "stop behind the line while signals or gates are active",
+      "accompanying_sign": "grade crossing signals or gates"
+    },
+    "dynamic_envelope_marking": {
+      "name": "Dynamic envelope marking",
+      "mutcd_section": "8B.29",
+      "forms": "4-inch solid white line, or contrasting pavement colour or texture, parallel to the rails",
+      "meaning": "shows the clearance needed for the overhang of a passing train or light-rail vehicle",
+      "typical_location": "about 6 feet from and parallel to the nearest rail",
+      "driver_rule": "do not stop within the marked envelope",
+      "accompanying_sign": "none required"
+    },
+    "stop_line": {
+      "name": "Stop line",
+      "mutcd_section": "3B.16",
+      "forms": "solid white transverse line",
+      "meaning": "the point behind which vehicles must stop for a STOP sign or traffic signal",
+      "typical_location": "intersection approaches",
+      "driver_rule": "stop behind the line when required",
+      "accompanying_sign": "STOP sign or traffic signal"
+    },
+    "yield_line": {
+      "name": "Yield line",
+      "mutcd_section": "3B.16",
+      "forms": "row of solid white isosceles triangles pointing toward approaching vehicles",
+      "meaning": "the point behind which vehicles must yield",
+      "typical_location": "yield-controlled approaches and mid-block crosswalks",
+      "driver_rule": "yield behind the line",
+      "accompanying_sign": "YIELD sign"
+    },
+    "crosswalk_marking": {
+      "name": "Crosswalk marking",
+      "mutcd_section": "3B.18",
+      "forms": "solid white transverse lines or longitudinal bars",
+      "meaning": "defines the pedestrian crossing path",
+      "typical_location": "signalised and stop- or yield-controlled intersections, and marked mid-block crossings",
+      "driver_rule": "yield to pedestrians in the crosswalk",
+      "accompanying_sign": "pedestrian crossing signs where applicable"
+    },
+    "word_symbol_marking": {
+      "name": "Word, symbol or lane-use arrow marking",
+      "mutcd_section": "3B.20",
+      "forms": "white words, symbols or arrows in the lane",
+      "meaning": "guides, warns or regulates traffic, supplementing signs",
+      "typical_location": "within the travel lane",
+      "driver_rule": "follow the indicated movement or warning",
+      "accompanying_sign": "corresponding regulatory or warning sign"
+    },
+    "neutral_area_chevron": {
+      "name": "Chevron or diagonal cross-hatch marking in a neutral area",
+      "mutcd_section": "3B.24",
+      "forms": "white chevrons or diagonal lines within a neutral area",
+      "meaning": "discourages travel on the marked paved area",
+      "typical_location": "gores, medians and other neutral areas",
+      "driver_rule": "do not drive on the marked area",
+      "accompanying_sign": "none required"
+    }
+  },
+  "shape_to_classes": {
+    "keep-clear box": ["do_not_block_marking"],
+    "white X marking": ["do_not_block_marking", "grade_crossing_rxr_marking", "neutral_area_chevron"],
+    "white line": ["stop_line", "grade_crossing_stop_line", "dynamic_envelope_marking"],
+    "white marking": ["word_symbol_marking", "crosswalk_marking", "yield_line"]
+  },
+  "_shape_rationale": {
+    "keep-clear box": "three or more filled quadrants / near-square outline = outlined area (3B.17 forms 1-3)",
+    "white X marking": "two diagonal quadrants filled = crossing diagonals: cross-hatching inside a 3B.17 box, the 8B.27 X symbol, or 3B.24 diagonal hatching",
+    "white line": "two adjacent quadrants = a single transverse or longitudinal line",
+    "white marking": "white blob without a recognised shape = word, symbol, crosswalk or yield triangles"
+  }
+}

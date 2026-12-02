@@ -1,0 +1,29 @@
+=== LOCAL RE-JUDGE SUMMARY ===
+Judge model : Qwen/Qwen2.5-14B-Instruct
+Mode        : LENIENT
+Decoding    : greedy (do_sample=False) — deterministic
+
+Per-category (overall file):
+  BU  : 881/918 =  96.0%  (w=1.0)
+  Atr : 157/403 =  39.0%  (w=1.2)
+  ER  : 486/912 =  53.3%  (w=1.3)
+  RR  : 434/906 =  47.9%  (w=1.3)
+  CI  : 835/919 =  90.9%  (w=1.5)
+  Weighted overall   = 68.40%
+  Unweighted overall = 68.83%  (2793/4058)
+
+Ablation (Fine-Tuned backbone):
+                correct  total        acc
+condition                                
+A_FT                 78    403  19.354839
+B_ColorOnly_FT      125    403  31.017370
+C_ColorRoad_FT      266    403  66.004963
+D_FullKGv3          157    403  38.957816
+
+Ablation (Zero-Shot backbone):
+             correct  total        acc
+condition                             
+A_ZeroShot        71    403  17.617866
+B_ColorOnly      135    403  33.498759
+C_ColorRoad      262    403  65.012407
+D_FullKGv3       157    403  38.957816
